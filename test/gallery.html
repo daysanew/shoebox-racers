@@ -1,0 +1,23 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Parts gallery (development only)</title>
+<style>body{margin:0;background:#c9a273}canvas{display:block;width:100vw;height:100vh}@font-face{font-family:"Bowlby One";src:url(../fonts/bowlby-one-latin-400-normal.woff2)}</style><canvas id="c"></canvas>
+<script type="module">
+import * as THREE from '../vendor/three.module.min.js';
+import { makeRenderer, makeEnvironment } from '../js/gfx.js';
+import { buildCar } from '../js/cars.js';
+import { PARTS, STARTER, RIVALS } from '../js/parts.js';
+await document.fonts.load('40px "Bowlby One"');
+const show = new URLSearchParams(location.search).get('show') || 'body', back = new URLSearchParams(location.search).has('back');
+const r = makeRenderer(document.getElementById('c')); r.setSize(innerWidth, innerHeight, false);
+const s = new THREE.Scene(); s.background = new THREE.Color('#d9b88a'); s.environment = makeEnvironment(r); s.environmentIntensity = 0.7;
+const sun = new THREE.DirectionalLight('#fff1d8', 2.4); sun.position.set(-8, 16, back ? 10 : -10); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -14, right: 14, top: 14, bottom: -14 }); s.add(sun);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#d9b88a', roughness: 1 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; s.add(floor);
+let list;
+if (show === 'rivals') list = RIVALS.map(x => x.config);
+else if (show === 'body') list = PARTS.body.map((p, i) => ({ ...STARTER, body: p.id, paint: PARTS.paint[i % 10].id, trim: ['white', 'yellow', 'black', 'orange'][i % 4], pattern: 'none', back: 'none', num: i + 1 }));
+else list = PARTS[show].map((p, i) => ({ ...STARTER, body: ['racer', 'truck', 'buggy'][i % 3], back: 'none', pattern: 'none', num: -1, paint: PARTS.paint[(i * 3 + 1) % 10].id, trim: i % 2 ? 'yellow' : 'white', [show]: p.id }));
+const cols = Math.min(5, Math.ceil(Math.sqrt(list.length * 1.6)));
+const cars = list.map((c, i) => { const b = buildCar(c); b.root.position.set((i % cols - (cols - 1) / 2) * 4.6, 0, (Math.floor(i / cols) - (Math.ceil(list.length / cols) - 1) / 2) * 5.2); b.root.rotation.y = back ? 0.5 : -0.75; s.add(b.root); b.animate(0.6, 0, { v: 0 }); return b; });
+const cam = new THREE.PerspectiveCamera(30, innerWidth / innerHeight, 0.1, 200); cam.position.set(0, 18, back ? 27 : -27); cam.lookAt(0, 0, 0);
+r.render(s, cam); window.tris = r.info.render; window.ready = true;
+</script>

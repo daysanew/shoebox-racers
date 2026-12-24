@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Shoebox Racers</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="Toy cars, giant rooms, and a shoebox full of parts to win. A free racing game for phones.">
+<meta name="theme-color" content="#cf9f66">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Shoebox Racers">
+<meta property="og:title" content="Shoebox Racers">
+<meta property="og:description" content="Toy cars, giant rooms, and a shoebox full of parts to win.">
+<meta property="og:image" content="https://daysanew.github.io/shoebox-racers/icons/share.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="preload" href="fonts/bowlby-one-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="ui"></div>
+
+<div id="hud" hidden>
+  <div class="hud-top">
+    <div class="hud-place"><b id="place">1</b><i id="placeSuffix">st</i></div>
+    <div class="hud-info"><span id="lap">Lap 1/3</span><span id="clock"></span><span id="delta"></span></div>
+    <div class="hud-coins"><i class="coin"></i><b id="coins">0</b></div>
+    <button id="pauseBtn" class="round" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg></button>
+  </div>
+  <canvas id="map" width="220" height="220"></canvas>
+  <div id="shout" aria-live="polite"></div>
+  <div id="tip"></div>
+  <div id="pad">
+    <div class="steer" id="steer">
+      <div class="key" id="kL"><svg viewBox="0 0 24 24"><path d="M16 3 6 12l10 9z"/></svg></div>
+      <div class="key" id="kR"><svg viewBox="0 0 24 24"><path d="M8 3l10 9L8 21z"/></svg></div>
+    </div>
+    <div class="slide" id="slide"><div id="puck"></div></div>
+    <div class="acts">
+      <div class="key horn" id="kHorn"><svg viewBox="0 0 24 24"><path d="M3 10v4h4l6 5V5L7 10zM16 8a5 5 0 0 1 0 8M18.500 5a9 9 0 0 1 0 14" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linejoin="round" stroke-linecap="round"/></svg></div>
+      <div class="key item" id="kItem"><div id="itemIcon"></div></div>
+      <div class="key drift" id="kDrift"><span>DRIFT</span><svg class="ring" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" pathLength="100"/></svg></div>
+    </div>
+  </div>
+</div>
+
+<div id="cover"><p>Opening the shoebox…</p></div>
+<noscript><p style="padding:2rem">Shoebox Racers needs JavaScript switched on.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
