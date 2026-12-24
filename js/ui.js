@@ -8,6 +8,7 @@ import { sfx, horns } from './audio.js';
 import { clockText, suffix } from './run.js';
 import { paintMat } from './paint.js';
 import { encodeGhost } from './ghost.js';
+import { isFull, canFull, installed, setFull } from './full.js';
 
 const root = document.getElementById('ui');
 const MEDALS = ['', 'Bronze', 'Silver', 'Gold', 'Platinum'];
@@ -31,6 +32,20 @@ const coins = n => h('div.chip', { title: 'Coins' }, h('i.coin'), h('span', {}, 
 const bar = (title, back, ...right) => h('div.bar', {}, back && h('button.round', { svg: UI.back, 'aria-label': 'Back', onclick: goBack(back) }), h('h2', {}, title), right);
 const medal = m => h(`span.medal.m${m}`, { title: m ? MEDALS[m] + ' medal' : 'No medal yet' }, m ? '★' : '–');
 
+// ---------- full screen ----------
+const flipFull = app => { const on = !isFull(); app.data.settings.full = on; app.save(); setFull(on); };
+export function syncFull(on) {
+  for (const e of root.querySelectorAll('[data-full]')) if (e.dataset.full === 'switch') e.setAttribute('aria-checked', String(on)); else { e.innerHTML = on ? UI.small : UI.full; e.setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen'); }
+}
+const fullButton = (app, back) => !installed && h('button.round', { 'data-full': 'icon', svg: isFull() ? UI.small : UI.full, 'aria-label': isFull() ? 'Leave full screen' : 'Full screen', onclick: tap(() => canFull ? flipFull(app) : homeScreen(back)) });
+const fullSwitch = app => canFull && !installed && h('button.switch', { 'data-full': 'switch', role: 'switch', 'aria-checked': String(isFull()), onclick: tap(() => flipFull(app)) }, h('span', {}, 'Full screen'));
+
+function homeScreen(back) {
+  show(h('div.screen.dim', {}, h('div.sheet', {}, h('h2', {}, 'Play full screen'), h('p', {}, 'This phone only does full screen from the home screen. It takes a minute, once:'),
+    h('ol.steps', {}, h('li', {}, h('span', {}, 'Tap your browser’s Share button '), h('i', { svg: UI.share }), h('span', {}, '. It may be behind a ••• button.')), h('li', {}, 'Choose “Add to Home Screen”.'), h('li', {}, 'Open the game from its new icon.')),
+    h('p.fine', {}, 'The new icon may start with an empty garage, so do this before winning lots of parts.'), h('button.btn.go', { style: 'font-size:22px', onclick: goBack(back) }, 'Got it'))));
+}
+
 function stage(app) {
   let last = null;
   const e = h('div.stage', { onpointerdown: ev => { last = ev.clientX; e.setPointerCapture?.(ev.pointerId); }, onpointermove: ev => { if (last !== null) { app.room.drag(ev.clientX - last); last = ev.clientX; } }, onpointerup: () => { last = null; }, onpointercancel: () => { last = null; } });
@@ -41,7 +56,7 @@ export function title(app) {
   const d = app.driver;
   app.wear(d.car);
   show(h('div.screen.title', {},
-    h('div.bar', {}, h('button.chip', { onclick: tap(() => drivers(app)) }, h('i.dot', { style: `background:${part('paint', d.car.paint).c}` }), h('span', {}, d.name)), h('div.gap'), coins(d.coins), h('button.round', { svg: UI.gear, 'aria-label': 'Settings', onclick: tap(() => settings(app, () => title(app))) })),
+    h('div.bar', {}, h('button.chip', { onclick: tap(() => drivers(app)) }, h('i.dot', { style: `background:${part('paint', d.car.paint).c}` }), h('span', {}, d.name)), h('div.gap'), coins(d.coins), fullButton(app, () => title(app)), h('button.round', { svg: UI.gear, 'aria-label': 'Settings', onclick: tap(() => settings(app, () => title(app))) })),
     h('h1.logo', {}, 'Shoebox', h('em', {}, 'Racers')),
     stage(app),
     h('div.menu', {}, h('button.btn.go', { onclick: tap(() => rooms(app, 'race')) }, 'Race!'), h('button.btn.green', { onclick: tap(() => garage(app)) }, 'Garage'), h('button.btn', { onclick: tap(() => rooms(app, 'trial')) }, 'Time Trial'))));
@@ -190,10 +205,10 @@ export function drivers(app) {
 }
 
 const toggles = app => { const S = app.data.settings, make = (key, label, small, on = () => S[key], set = () => { S[key] = !S[key]; }) => { const b = h('button.switch', { role: 'switch', 'aria-checked': String(!!on()), onclick: () => { set(); app.save(); app.applySettings(); b.setAttribute('aria-checked', String(!!on())); sfx.tap(); } }, h('span', {}, label, small && h('small', {}, small))); return b; };
-  return [make('sound', 'Sounds'), make('music', 'Music'), make('steer', 'Slide to steer', 'Slide your thumb instead of pressing arrows', () => S.steer === 'slide', () => { S.steer = S.steer === 'slide' ? 'buttons' : 'slide'; })]; };
+  return h('div.toggles', {}, fullSwitch(app), make('sound', 'Sounds'), make('music', 'Music'), make('steer', 'Slide to steer', 'Slide your thumb instead of pressing arrows', () => S.steer === 'slide', () => { S.steer = S.steer === 'slide' ? 'buttons' : 'slide'; })); };
 
 export function settings(app, back) {
-  show(h('div.screen.dim', {}, h('div.sheet', {}, h('h2', {}, 'Settings'), toggles(app), h('p.fine', {}, 'Tip: use your browser’s “Add to Home Screen” to play full screen, even with no internet. Everything is saved on this phone only.'), h('button.btn.go', { style: 'font-size:22px', onclick: goBack(back) }, 'Done'))));
+  show(h('div.screen.dim', {}, h('div.sheet', {}, h('h2', {}, 'Settings'), toggles(app), h('p.fine', {}, 'Tip: “Add to Home Screen” in your browser’s menu gives the game its own icon. It works with no internet too. Everything is saved on this phone only.'), h('button.btn.go', { style: 'font-size:22px', onclick: goBack(back) }, 'Done'))));
 }
 export function paused(app) {
   show(h('div.screen.dim', {}, h('div.sheet', {}, h('h2', {}, 'Paused'), h('button.btn.go', { onclick: tap(() => app.resume()) }, 'Keep racing'), h('div.row', {}, h('button.btn', { onclick: tap(() => app.start(app.last)) }, 'Start again'), h('button.btn.plain', { onclick: tap(() => app.home(app.last.mode === 'trial' ? 'trial' : 'rooms')) }, 'Quit')), toggles(app))));

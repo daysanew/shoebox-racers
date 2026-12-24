@@ -12,7 +12,7 @@ export function newDriver(i = 0) {
     best: {}, trials: {}, wins: 0, races: 0, helper: { easy: true, medium: false, hard: false, trial: false }, speed: 'easy', track: 0,
   };
 }
-const fresh = () => ({ v: 1, current: 0, drivers: [newDriver(0)], settings: { sound: true, music: true, steer: 'buttons' } });
+const fresh = () => ({ v: 1, current: 0, drivers: [newDriver(0)], settings: { sound: true, music: true, steer: 'buttons', full: false } });
 
 export function repair(raw) {
   const base = fresh();

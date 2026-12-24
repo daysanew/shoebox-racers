@@ -4,7 +4,7 @@ Toy cars on plastic track, racing around giant rooms. Win races, open prize boxe
 
 **Play: https://daysanew.github.io/shoebox-racers/**
 
-Made for phones, held either way up. No app store, accounts, ads or purchases. On a phone, use "Add to Home Screen" to play full screen. After the first visit it also works offline.
+Made for phones, held either way up. No app store, accounts, ads or purchases. The corner-arrows button at the top plays full screen. iPhones only allow that from the home screen, so there the button shows how to add it. After the first visit it also works offline.
 
 ## Playing
 

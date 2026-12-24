@@ -7,6 +7,7 @@ import { Controls } from './controls.js';
 import { Run } from './run.js';
 import { results as finalOrder } from './sim.js';
 import { decodeGhost, encodeGhost } from './ghost.js';
+import { setFull, onFull } from './full.js';
 import { partModel } from './cars.js';
 import * as store from './store.js';
 import * as ui from './ui.js';
@@ -64,6 +65,7 @@ class App {
   }
 
   async start({ trackIndex, mode, speed, ghost, rival }) {
+    if (this.data.settings.full) setFull(true); // a page cannot start full screen by itself, so go back to it on the tap that starts a race
     ui.clear(); cover.firstElementChild.textContent = `Setting up ${TRACKS[trackIndex].name}…`; cover.classList.remove('off'); this.busy = true;
     await nextFrame(); await nextFrame(); this.run?.dispose(); this.run = null; this.queue.length = 0;
     const d = this.driver, mine = d.trials[TRACKS[trackIndex].id];
@@ -106,7 +108,7 @@ class App {
 async function boot() {
   // number stickers and signs are drawn with this font, so wait for it (but never for long)
   await Promise.race([Promise.all([document.fonts.load('40px "Bowlby One"'), document.fonts.load('16px "Atkinson"')]), new Promise(r => setTimeout(r, 2500))]).catch(() => {});
-  const app = new App(); app.readLink(); app.home(); if (location.hostname === '127.0.0.1') window.app = app;
+  const app = new App(); onFull(ui.syncFull); app.readLink(); app.home(); if (location.hostname === '127.0.0.1') window.app = app;
   await nextFrame(); cover.classList.add('off');
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 }
