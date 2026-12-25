@@ -7,6 +7,7 @@ export const ICONS = {
   rocket: S('<path d="M23 44l-9 12 14-5zM41 44l9 12-14-5z" fill="#e3262e"/><path d="M32 4c11 9 14 24 10 42H22C18 28 21 13 32 4z" fill="#dfe6ee"/><circle cx="32" cy="24" r="6" fill="#3ad0ff"/><path d="M27 49c0 6 5 11 5 11s5-5 5-11z" fill="#ff9a2e"/>'),
 };
 export const UI = {
+  games: '<svg viewBox="0 0 24 24"><g stroke="#2b1d14" stroke-width="1.5" stroke-linejoin="round"><rect x="3" y="3" width="8" height="8" rx="2.25" fill="#ff5d7a"/><rect x="13" y="3" width="8" height="8" rx="2.25" fill="#ffd23e"/><rect x="3" y="13" width="8" height="8" rx="2.25" fill="#3fcf6e"/><rect x="13" y="13" width="8" height="8" rx="2.25" fill="#4fb8ff"/></g></svg>',
   full: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="#2b1d14" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   small: '<svg viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="#2b1d14" stroke-width="3.200" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   share: '<svg viewBox="0 0 24 24"><path d="M12 14V3M8 6.500 12 2.500l4 4M8 10H5v11h14V10h-3" fill="none" stroke="#1767d8" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>',

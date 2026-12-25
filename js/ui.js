@@ -52,14 +52,17 @@ function stage(app) {
   app.stage = e; return e;
 }
 
+// back to the page with all the games. In the top bar on wide screens, above the Race button on slim ones, so the driver's name keeps its room
+const gamesLink = where => h(`a.round.games.${where}`, { href: '../', svg: UI.games, 'aria-label': 'All games' });
+
 export function title(app) {
   const d = app.driver;
   app.wear(d.car);
   show(h('div.screen.title', {},
-    h('div.bar', {}, h('button.chip', { onclick: tap(() => drivers(app)) }, h('i.dot', { style: `background:${part('paint', d.car.paint).c}` }), h('span', {}, d.name)), h('div.gap'), coins(d.coins), fullButton(app, () => title(app)), h('button.round', { svg: UI.gear, 'aria-label': 'Settings', onclick: tap(() => settings(app, () => title(app))) })),
+    h('div.bar', {}, gamesLink('wide'), h('button.chip', { onclick: tap(() => drivers(app)) }, h('i.dot', { style: `background:${part('paint', d.car.paint).c}` }), h('span', {}, d.name)), h('div.gap'), coins(d.coins), fullButton(app, () => title(app)), h('button.round', { svg: UI.gear, 'aria-label': 'Settings', onclick: tap(() => settings(app, () => title(app))) })),
     h('h1.logo', {}, 'Shoebox', h('em', {}, 'Racers')),
     stage(app),
-    h('div.menu', {}, h('button.btn.go', { onclick: tap(() => rooms(app, 'race')) }, 'Race!'), h('button.btn.green', { onclick: tap(() => garage(app)) }, 'Garage'), h('button.btn', { onclick: tap(() => rooms(app, 'trial')) }, 'Time Trial'))));
+    h('div.menu', {}, gamesLink('slim'), h('button.btn.go', { onclick: tap(() => rooms(app, 'race')) }, 'Race!'), h('button.btn.green', { onclick: tap(() => garage(app)) }, 'Garage'), h('button.btn', { onclick: tap(() => rooms(app, 'trial')) }, 'Time Trial'))));
 }
 
 function trackPic(track) {
