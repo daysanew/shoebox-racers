@@ -1,21 +1,14 @@
 // Builds a toy car from a config. Front of the car points to -z, wheels touch y = 0.
 import { THREE, Kit, side, slab, box, ball, cyl, cone, torus, lathe, tube, flat, crease } from './kit.js';
 import { MAT as m, paintMat, trimMat, numberMat, wheelMats } from './paint.js';
+import { driver, eyes, lamps, tails } from './carbits.js';
+import { MORE_BODIES, MORE_TOPPERS, MORE_BACKS } from './cars-more.js';
 
 const PI = Math.PI;
 
-function driver(k, trim, x, y, z, s = 1) { // peg doll in a helmet
-  k.add(lathe([[0, 0], [0.3, 0], [0.27, 0.3], [0.16, 0.42], [0, 0.45]], 14), trim, [x, y, z], [0, 0, 0], s);
-  k.add(ball(0.27, 16, 12), m.wood, [x, y + 0.6 * s, z], [0, 0, 0], s);
-  k.add(new THREE.SphereGeometry(0.31, 16, 10, 0, PI * 2, 0, PI * 0.52), trim, [x, y + 0.63 * s, z + 0.02], [0.12, 0, 0], s);
-  k.both(ball(0.035, 6, 5), m.black, [x + 0.09 * s, y + 0.58 * s, z - 0.25 * s], [0, 0, 0], s);
-}
-const eyes = (k, x, y, z, r = 0.16) => { k.both(ball(r, 12, 10), m.white, [x, y, z]); k.both(ball(r * 0.55, 10, 8), m.black, [x + r * 0.35, y + r * 0.05, z - r * 0.68]); };
-const lamps = (k, x, y, z, r = 0.14) => k.both(cyl(r, r, 0.1, 14), m.lamp, [x, y, z], [PI / 2, 0, 0]);
-const tails = (k, x, y, z) => k.both(box(0.34, 0.14, 0.06), m.tail, [x, y, z]);
-
 // Each body returns where the extras bolt on.
 const BODIES = {
+  ...MORE_BODIES,
   racer(k, P, T) {
     k.add(side([[-1.9, 0.3], [-1.88, 0.55, 0.15], [-0.95, 0.84, 0.3], [0.1, 0.92, 0.3], [1.5, 1.0, 0.2], [1.86, 0.9, 0.1], [1.86, 0.3]], 1.96, { bevel: 0.14 }), P);
     k.add(side([[-0.85, 0.8], [-0.1, 1.4, 0.25], [0.78, 1.42, 0.25], [1.5, 0.92]], 1.56, { bevel: 0.16 }), m.glass);
@@ -129,6 +122,7 @@ const BODIES = {
 };
 
 const TOPPERS = {
+  ...MORE_TOPPERS,
   flag(k, T) { k.add(cyl(0.03, 0.03, 1.1, 8), m.chrome, [0, 0.55, 0]); k.add(ball(0.06, 8, 6), m.gold, [0, 1.12, 0]); const sway = new Kit(); sway.add(flat([[0, 0], [0.75, -0.24], [0, -0.48]], 0.04, 0.03), T, [0, 0, 0], [0, -PI / 2, 0]); return { flap: [sway, [0, 1.06, 0]] }; },
   party(k, T) { k.add(cone(0.36, 0.85, 20), m.pink, [0, 0.42, 0]); for (let i = 0; i < 9; i++) { const a = i * 2.4, y = 0.12 + i * 0.07, r = 0.36 * (1 - y / 0.85); k.add(ball(0.05, 8, 6), i % 2 ? m.yellow : m.blue, [Math.cos(a) * r, y, Math.sin(a) * r]); } k.add(ball(0.11, 10, 8), T, [0, 0.88, 0]); },
   cone(k) { k.add(slab(0.8, 0.8, 0.08, 0.1), m.orange, [0, 0.04, 0], [PI / 2, 0, 0]); k.add(cyl(0.07, 0.3, 0.85, 20), m.orange, [0, 0.48, 0]); k.add(cyl(0.165, 0.225, 0.2, 20), m.white, [0, 0.5, 0], [0, 0, 0], 1.02); },
@@ -144,6 +138,7 @@ const TOPPERS = {
 };
 
 const BACKS = {
+  ...MORE_BACKS,
   wing(k, T) { k.both(slab(0.08, 0.36, 0.22, 0.04), T, [0.55, 0.14, 0]); k.add(slab(1.8, 0.08, 0.44, 0.05), T, [0, 0.36, 0.05], [0.14, 0, 0]); },
   bigwing(k, T, P) { k.both(slab(0.09, 0.95, 0.24, 0.04), T, [0.6, 0.42, 0]); k.add(slab(2.4, 0.1, 0.55, 0.06), P, [0, 0.95, 0.05], [0.16, 0, 0]); k.add(slab(2.0, 0.07, 0.34, 0.05), T, [0, 0.6, 0.1], [0.16, 0, 0]); k.both(slab(0.08, 0.5, 0.72, 0.08), T, [1.2, 0.92, 0.05]); },
   key(k) { k.add(cyl(0.08, 0.08, 0.6, 10), m.gold, [0, 0.05, 0.4], [PI / 2, 0, 0]); const s = new Kit(); s.both(torus(0.26, 0.085, 8, 20), m.gold, [0.32, 0, 0]); s.add(slab(0.3, 0.26, 0.12, 0.05), m.gold); return { turn: [s, [0, 0.05, 0.78]] }; },

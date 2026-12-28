@@ -81,7 +81,8 @@ function relax(pts, minR) {
 }
 
 export function buildTrack(def) {
-  // 1. smooth closed curve through the control points
+  // 1. smooth closed curve through the control points; backwards rooms run the same loop the other way
+  if (def.back) def = { ...def, pts: [def.pts[0], ...def.pts.slice(1).reverse()], loops: (def.loops || []).map(L => ({ ...L, at: 1 - L.at })) };
   const pts = def.pts, m = pts.length, dense = [];
   for (let i = 0; i < m; i++) {
     for (let k = 0; k < 40; k++) {
@@ -168,7 +169,7 @@ export function buildTrack(def) {
     def, id: def.id, n, step, length: total, W, SH,
     pos: out.map(o => o.p), tan: T, up: U, right: R, kappa, width, shoulder,
     loop: loopFlag, slope: Float32Array.from(T, t => t[1]),
-    pads: [], boxes: [], coins: [], ramps: [], sticky: [], movers: [],
+    pads: [], boxes: [], coins: [], ramps: [], sticky: [], movers: [], ice: [], bounces: [],
   };
   placeFeatures(track, def);
   return track;
@@ -204,12 +205,10 @@ export function worldAt(track, s, d, h, f, out) {
 // signed shortest distance from a to b around the lap
 export function gap(track, a, b) { const L = track.length; return mod(b - a + L / 2, L) - L / 2; }
 
+export const rampAt = (track, s, d) => track.ramps.find(r => mod(s - r.s, track.length) <= r.len && Math.abs(d - r.d) <= r.w / 2);
 export function rampHeight(track, s, d) {
-  for (const r of track.ramps) {
-    const x = mod(s - r.s, track.length);
-    if (x <= r.len && Math.abs(d - r.d) <= r.w / 2) return (x / r.len) * r.h;
-  }
-  return 0;
+  const r = rampAt(track, s, d);
+  return r ? mod(s - r.s, track.length) / r.len * r.h : 0;
 }
 
 // Pads, boxes, coins and hazards are placed by looking at the shape of the road,
@@ -232,24 +231,29 @@ function placeFeatures(track, def) {
   }
   // Find the straightest free stretch near each evenly spread target.
   const place = (count, span, phase, maxBend, fn) => {
-    for (let k = 0; k < count; k++) {
-      const target = ((k + phase) / count) * L;
+    let made = 0;
+    // one last go looks anywhere on the lap, so a room never quietly loses its only jump
+    for (let k = 0; k <= count; k++) {
+      const last = k === count; if (last && (made || !count)) break;
+      const target = last ? L / 2 : ((k + phase) / count) * L, reach = last ? L / 2 : L / count / 2;
       let best = null, score = 1e9;
-      for (let o = -L / count / 2; o < L / count / 2; o += 4) {
+      for (let o = -reach; o < reach; o += 4) {
         const s = target + o;
         if (s < 0 || s + span > L || !free(s - 6, s + span + 6) || hasLoop(s - 6, s + span + 6)) continue;
         const q = bend(s, s + span) + Math.abs(o) * 0.00004;
         if (q < score) { score = q; best = s; }
       }
-      if (best !== null && score < maxBend) { busy.push([best, best + span]); fn(best); }
+      if (best !== null && score < maxBend * (last ? 1.6 : 1)) { busy.push([best, best + span]); fn(best); made++; }
     }
   };
-  place(f.ramps ?? 1, 58, 0.62, 0.018, s => track.ramps.push({ s, d: 0, len: 9, h: 2.1, w: track.W * 1.25 }));
+  place(f.ramps ?? 1, f.jump || 58, 0.62, f.jump ? 0.034 : 0.018, s => track.ramps.push({ s, d: 0, len: 9, h: 2.1, w: track.W * 1.25 }));
   place(f.boxes ?? 3, 10, 0.45, 0.022, s => {
     for (let k = 0; k < 4; k++) track.boxes.push({ s: s + 5, d: (k - 1.5) * track.W * 0.48, t: 0 });
   });
   place(f.pads ?? 3, 14, 0.8, 0.024, s => track.pads.push({ s: s + 4, d: (r() < 0.5 ? -1 : 1) * track.W * 0.42, w: 4.2, len: 7 }));
   place(f.movers ?? 0, 12, 0.3, 0.022, s => track.movers.push({ s: s + 6, amp: track.W * 0.8, rate: 0.7 + r() * 0.35, phase: r() * 6.28 }));
+  place(f.bounces ?? 0, 46 * Math.min(1.5, 30 / (def.gravity || 30)), 0.9, 0.02, s => { for (const k of [-1, 1]) track.bounces.push({ s: s + 5, d: k * track.W * 0.46, r: 2.5 }); });
+  place(f.ice ?? 0, 44, 0.05, 0.045, s => track.ice.push({ s: s + 3, len: 38 }));
   place(f.sticky ?? 2, 16, 0.15, 0.03, s => track.sticky.push({ s: s + 4, d: (r() < 0.5 ? -1 : 1) * track.W * 0.5, len: 9, w: 5.5 }));
 
   // coin trails hug the inside of each bend, quietly teaching the racing line

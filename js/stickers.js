@@ -1,0 +1,35 @@
+// The sticker book: small goals that pay coins. `count` stickers add up over every
+// race; `test` ones look at the race just finished or at everything done so far.
+const S = (id, name, how, pay, art, c, rule) => ({ id, name, how, pay, art, c, ...rule });
+
+export const STICKERS = [
+  S('first', 'Off the Line', 'Finish a race', 10, 'flag', '#1f9d49', { test: f => f.d.races > 0 }),
+  S('win', 'Winner!', 'Win a race', 20, 'star', '#ffc91f', { test: f => f.d.wins > 0 }),
+  S('win25', 'Unstoppable', 'Win 25 races', 80, 'star', '#ff6a13', { test: f => f.d.wins >= 25, have: f => f.d.wins, goal: 25 }),
+  S('drift', 'Sideways', 'Fill the drift ring all the way 10 times', 40, 'turbo', '#ff5fa2', { count: 'drift3', goal: 10 }),
+  S('drift100', 'Drift King', 'Fill the drift ring all the way 100 times', 100, 'turbo', '#7a35c9', { count: 'drift3', goal: 100 }),
+  S('trick', 'Show-Off', 'Do 25 tricks in the air', 40, 'spin', '#1767d8', { count: 'tricks', goal: 25 }),
+  S('coins', 'Piggy Bank', 'Pick up 250 coins on the track', 40, 'coin', '#1f9d49', { count: 'coins', goal: 250 }),
+  S('boxes', 'What’s Inside?', 'Drive through 50 item boxes', 40, 'box', '#e3262e', { count: 'boxes', goal: 50 }),
+  S('pop', 'Safe in There', 'Let your bubble stop something', 20, 'bubble', '#1767d8', { count: 'pops', goal: 1 }),
+  S('sock', 'Smelly Feet', 'Hit 10 cars with socks', 40, 'sock', '#0fa3a3', { count: 'socks', goal: 10 }),
+  S('shrink', 'Teeny Tiny', 'Shrink 10 cars', 40, 'shrink', '#1f9d49', { count: 'shrunk', goal: 10 }),
+  S('rocket', 'Blast Off', 'Ride the rocket 5 times', 30, 'rocket', '#1b2a63', { count: 'rockets', goal: 5 }),
+  S('bounce', 'Boing!', 'Bounce on 20 springs', 30, 'spring', '#ff5fa2', { count: 'bounces', goal: 20 }),
+  S('flying', 'Quick Feet', 'Get 10 flying starts', 40, 'flag', '#ff6a13', { count: 'flying', goal: 10 }),
+  S('draft', 'Right Behind You', 'Get towed along 20 times', 40, 'magnet', '#7a35c9', { count: 'drafts', goal: 20 }),
+  S('clean', 'Squeaky Clean', 'Win without hitting the edge', 50, 'bubble', '#ffc91f', { test: f => f.race.place === 1 && f.race.walls === 0 }),
+  S('noitem', 'Empty Hands', 'Win without using an item', 50, 'box', '#23242b', { test: f => f.race.place === 1 && f.race.items === 0 }),
+  S('comeback', 'Comeback', 'Start the last lap in 4th or worse, and win', 60, 'spin', '#e3262e', { test: f => f.race.place === 1 && f.race.last >= 4 }),
+  S('whisker', 'By a Whisker', 'Win by less than half a second', 40, 'cat', '#ff6a13', { test: f => f.race.place === 1 && f.race.margin < 0.5 }),
+  S('explore', 'House Tour', 'Race in all twelve rooms', 80, 'house', '#1767d8', { test: f => f.rooms.every(f.raced), have: f => f.rooms.filter(f.raced).length, goal: 12 }),
+  S('back', 'Wrong Way!', 'Win a room backwards', 30, 'back', '#0fa3a3', { test: f => f.backRooms.some(f.won) }),
+  S('backall', 'Back to Front', 'Win every room backwards', 150, 'back', '#e3262e', { test: f => f.backRooms.every(f.won), have: f => f.backRooms.filter(f.won).length, goal: 12 }),
+  S('medals', 'Tick Tock', 'Get a medal in 6 time trials', 60, 'clock', '#1f9d49', { test: f => f.rooms.filter(f.medal).length >= 6, have: f => f.rooms.filter(f.medal).length, goal: 6 }),
+  S('plat', 'Lightning', 'Get a platinum medal', 100, 'clock', '#7a35c9', { test: f => [...f.rooms, ...f.backRooms].some(i => f.medal(i) >= 4) }),
+  S('ghost', 'Ghost Chaser', 'Beat someone’s challenge link', 60, 'ghost', '#1b2a63', { test: f => !!f.race.beat }),
+  S('cup', 'Cup Winner', 'Win a cup', 50, 'cup', '#e3262e', { test: f => f.cups > 0 }),
+  S('cups', 'Trophy Shelf', 'Win all five cups', 200, 'cup', '#23242b', { test: f => f.cups >= 5, have: f => f.cups, goal: 5 }),
+  S('parts20', 'Collector', 'Own 20 won or bought parts', 50, 'wheel', '#1767d8', { test: f => f.owned >= 20, have: f => f.owned, goal: 20 }),
+  S('parts60', 'Full Shoebox', 'Own 60 won or bought parts', 120, 'wheel', '#ff6a13', { test: f => f.owned >= 60, have: f => f.owned, goal: 60 }),
+];

@@ -20,10 +20,10 @@ const KEYS = ['s', 'd', 'h', 'phi', 'slip'];
 const LEVEL = ['#8fdcff', '#ffd02e', '#ff7a1e', '#ff5fe0'];
 
 export class Run {
-  constructor({ env, track, trackIndex, mode, speed, driver, help, ghost, controls, onFinish }) {
+  constructor({ env, track, trackIndex, mode, speed, driver, help, ghost, rivals, controls, onFinish }) {
     Object.assign(this, { track, trackIndex, mode, speed, driver, ghost, controls, onFinish });
     const sp = SPEEDS.find(s => s.id === speed) || SPEEDS[0], me = { name: driver.name, config: driver.car, isPlayer: true, help: help ? 0.85 : 0, skill: 0.6 };
-    const skills = shuffle(sp.skills), drivers = mode === 'race' ? shuffle(RIVALS).slice(0, 5).map((r, i) => ({ ...r, skill: skills[i], help: 0.45 })) : [];
+    const skills = shuffle(sp.skills), drivers = mode === 'race' ? shuffle(rivals ? RIVALS.filter(r => rivals.includes(r.name)) : RIVALS).slice(0, 5).map((r, i) => ({ ...r, skill: skills[i], help: 0.45 })) : [];
     drivers.splice(mode === 'race' ? 4 : 0, 0, me);
     this.race = createRace({ track, mode, speed, vmax: mode === 'race' ? sp.vmax : TRIAL_VMAX, laps: track.def.laps, drivers, seed: Math.floor(Math.random() * 1e9) });
     this.rec = mode === 'trial' ? new Recorder() : null;
@@ -35,7 +35,7 @@ export class Run {
     this.views = this.race.cars.map(c => {
       const model = buildCar(c.config); model.root.matrixAutoUpdate = false; this.scene.add(model.root);
       const blob = new THREE.Mesh(blobGeo, blobMat), dome = new THREE.Mesh(domeGeo, domeMat); blob.matrixAutoUpdate = dome.matrixAutoUpdate = false; dome.visible = false; dome.renderOrder = 4; this.scene.add(blob, dome);
-      return { c, model, blob, dome, prev: KEYS.map(k => c[k]), now: { s: c.s, d: c.d, h: 0, phi: 0, slip: 0 }, lean: 0, m: model.root.matrix };
+      return { c, model, blob, dome, prev: KEYS.map(k => c[k]), now: { s: c.s, d: c.d, h: 0, phi: 0, slip: 0 }, lean: 0, twirl: 0, size: 1, m: model.root.matrix };
     });
     this.extra = [blobMat.map, blobMat, blobGeo, domeGeo, domeMat];
     if (ghost) {
@@ -44,6 +44,7 @@ export class Run {
       this.scene.add(g.root);
     }
     this.cam = new THREE.PerspectiveCamera(60, 1, 0.3, 900); this.acc = 0; this.t = 0; this.fov = 0; this.camD = this.race.player.d; this.camYaw = 0; this.shake = 0; this.done = 0; this.frame = 0; this.place = 0; this.horn = 0;
+    this.stats = {}; this.facts = { walls: 0, items: 0, last: 0 }; // for the sticker book
     this.f = makeFrame(); this.f2 = makeFrame(); this.up = new THREE.Vector3(0, 1, 0); this.p = [0, 0, 0]; this.look = [0, 0, 0]; this.tmp = V();
     this.setupHud(); engineOn();
   }
@@ -55,12 +56,13 @@ export class Run {
     const P = this.track.pos, xs = P.map(p => p[0]), zs = P.map(p => p[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs), k = 184 / Math.max(x1 - x0, z1 - z0);
     this.toMap = p => [110 + (p[0] - (x0 + x1) / 2) * k, 110 + (p[2] - (z0 + z1) / 2) * k];
     const path = this.mapPath = new Path2D(); P.forEach((p, i) => { const q = this.toMap(p); i ? path.lineTo(...q) : path.moveTo(...q); }); path.closePath();
-    const n = this.driver.races, tips = [`${this.controls.style === 'slide' ? 'Slide your thumb' : 'Hold the arrows'} to steer. The car drives itself!`, 'Grab a box, then tap the square button to use what you get.', 'Hold DRIFT while you turn, then let go for a boost!', 'Press DRIFT just before GO for a flying start.', 'Press DRIFT in the air to do a trick and get a boost.', 'Tuck in close behind a car and it will tow you along.'];
-    $('tip').textContent = this.mode === 'trial' ? (this.ghost ? `Beat ${this.ghost.name}: ${clockText(this.ghost.time)}` : `${this.race.laps} laps, no items. Drift in every bend!`) : tips[n < 6 ? n : 2 + n % 4];
+    const n = this.driver.races, tips = [`${this.controls.style === 'slide' ? 'Slide your thumb' : 'Hold the arrows'} to steer. The car drives itself!`, 'Grab a box, then tap the square button to use what you get.', 'Hold DRIFT while you turn, then let go for a boost!', 'Press DRIFT just before GO for a flying start.', 'Press DRIFT in the air to do a trick and get a boost.', 'Tuck in close behind a car and it will tow you along.'], room = [this.track.ice.length && 'Ice is slippery, but drifts charge faster on it.', this.track.bounces.length && 'Hit a spring to fly over trouble.', this.track.def.gravity && 'Low gravity! Steer early, you will be up there a while.'].filter(Boolean)[0];
+    $('tip').textContent = this.mode === 'trial' ? (this.ghost ? `Beat ${this.ghost.name}: ${clockText(this.ghost.time)}` : `${this.race.laps} laps, no items. Drift in every bend!`) : n >= 3 && room && !this.driver.best[this.track.id] ? room : tips[n < 6 ? n : 2 + n % 4];
   }
   shout(text) { const e = $('shout'); e.textContent = text; e.className = ''; void e.offsetWidth; e.className = 'show'; }
   set(id, v) { if (this.old[id] !== v) { this.old[id] = v; $(id).textContent = v; return true; } return false; }
 
+  count(k) { this.stats[k] = (this.stats[k] || 0) + 1; }
   hornNow() { if (this.horn > 0) return; this.horn = 0.5; (horns[this.driver.car.horn] || horns.beep)(); this.race.player.squash = 0.4; }
 
   update(dt) {
@@ -73,7 +75,7 @@ export class Run {
       this.events();
     }
     const k = this.acc / DT; for (const v of this.views) KEYS.forEach((q, i) => { v.now[q] = v.prev[i] + (v.c[q] - v.prev[i]) * k; });
-    this.drawCars(dt); this.camera(dt); this.fx.update(dt); this.hud();
+    this.drawCars(dt); this.weather(dt); this.camera(dt); this.fx.update(dt); this.hud();
     const c = this.race.player; this.world.update(this.race, this.t, this.tmp.set(...worldAt(this.track, c.s + 14, 0, 0, this.f, this.p)));
     engineSet(clamp(c.v / this.race.vmax, 0, 1.6), c.drift ? 1 + c.drift.level : 0, c.boostT > 0 || c.rocketT > 0, c.air);
     if (this.done > 0) { this.done -= dt; if (this.done <= 0) this.onFinish(this); }
@@ -87,38 +89,51 @@ export class Run {
       switch (e.type) {
         case 'count': this.shout(e.n); sfx.count(); break;
         case 'go': this.shout('GO!'); sfx.go(); $('tip').textContent = ''; break;
-        case 'spin': if (mine) { sfx.spin(); this.shake = 0.5; navigator.vibrate?.(90); } if (near) this.fx.burst(at3, 12, { shape: 'star', color: '#ffe14d', size: 1 }); break;
-        case 'pop': if (near) { sfx.pop(); this.fx.burst(at3, 14, { shape: 'bubble', color: '#bff2ff', size: 0.8, g: 2 }); } break;
-        case 'coin': if (mine) { sfx.coin(); this.fx.burst(at3, 4, { shape: 'spark', color: '#ffe48a', size: 0.9 }); } break;
-        case 'box': if (near) this.fx.party(at3, 16); if (mine) sfx.box(); break;
+        case 'spin': if (mine) { sfx.spin(); this.shake = 0.5; navigator.vibrate?.(90); } v.twirl = 0; if (near) this.fx.burst(at3, 12, { shape: 'star', color: '#ffe14d', size: 1 }); break;
+        case 'thwack': if (e.by === me) this.count('socks'); break;
+        case 'tiny': if (e.by === me) this.count('shrunk'); if (near) { sfx.tiny(); this.fx.burst(at3, 12, { shape: 'spark', color: '#7dff6a', size: 1, g: 2 }); } if (mine) this.shout('TINY!'); break;
+        case 'pop': if (mine) this.count('pops'); if (near) { sfx.pop(); this.fx.burst(at3, 14, { shape: 'bubble', color: '#bff2ff', size: 0.8, g: 2 }); } break;
+        case 'coin': if (mine) { this.count('coins'); sfx.coin(); this.fx.burst(at3, 4, { shape: 'spark', color: '#ffe48a', size: 0.9 }); } break;
+        case 'box': if (near) this.fx.party(at3, 16); if (mine) { sfx.box(); this.count('boxes'); } break;
         case 'item': if (mine) { sfx.item(); $('itemIcon').innerHTML = ICONS[e.item]; $('kItem').classList.add('full'); } break;
-        case 'use': if (mine) { $('itemIcon').innerHTML = ''; $('kItem').classList.remove('full'); } if (near) ({ turbo: sfx.boost, bubble: sfx.bubble, marbles: sfx.marbles, sock: sfx.sock, rocket: sfx.rocket })[e.item](); if (mine && e.item === 'rocket') this.shout('ROCKET!'); break;
-        case 'lap': if (mine) { if (e.lap === this.race.laps) { this.shout('LAST LAP!'); sfx.final(); } else { this.shout('LAP ' + e.lap); sfx.lap(); } } break;
-        case 'finish': if (mine) { const p = me.rank; this.shout(this.mode === 'race' ? (p === 1 ? 'YOU WIN!' : `${p}${suffix(p)}!`) : 'FINISH!'); (p === 1 || this.mode === 'trial' ? sfx.win : sfx.done)(); this.fx.party(at3, 60); this.done = 2.6; this.controls.start(false); this.time = me.finishTime; if (this.rec) this.rec.f.push([me.s, me.d, me.phi, me.h]); } break;
+        case 'use': if (mine) { this.facts.items++; if (e.item === 'rocket') this.count('rockets'); $('itemIcon').innerHTML = ''; $('kItem').classList.remove('full'); } if (near) ({ turbo: sfx.boost, bubble: sfx.bubble, marbles: sfx.marbles, sock: sfx.sock, rocket: sfx.rocket, magnet: sfx.magnet, shrink: sfx.shrink })[e.item](); if (mine && e.item === 'rocket') this.shout('ROCKET!'); break;
+        case 'lap': if (mine) { if (e.lap === this.race.laps) { this.facts.last = this.race.cars.filter(c => c !== me && c.s > me.s).length + 1; this.shout('LAST LAP!'); sfx.final(); } else { this.shout('LAP ' + e.lap); sfx.lap(); } } break;
+        case 'finish': if (mine) { const p = e.place; this.shout(this.mode === 'race' ? (p === 1 ? 'YOU WIN!' : `${p}${suffix(p)}!`) : 'FINISH!'); (p === 1 || this.mode === 'trial' ? sfx.win : sfx.done)(); this.fx.party(at3, 60); this.done = 2.6; this.controls.start(false); this.time = me.finishTime; if (this.rec) this.rec.f.push([me.s, me.d, me.phi, me.h]); } break;
         default: if (!mine) { if (e.type === 'bump' && e.other === me) { sfx.bump(); this.shake = Math.max(this.shake, 0.16); } break; }
           if (e.type === 'pad' || e.type === 'driftboost' || e.type === 'rocketstart' || e.type === 'draft') sfx.boost();
-          if (e.type === 'rocketstart') this.shout('FLYING START!'); if (e.type === 'charge') sfx.charge(e.level); if (e.type === 'bump') sfx.bump();
-          if (e.type === 'wall') { sfx.wall(e.force); this.shake = Math.max(this.shake, Math.min(0.4, e.force * 0.02)); this.fx.burst(at3, 7, { shape: 'spark', color: '#ffe9a0', size: 0.9 }); navigator.vibrate?.(25); }
-          if (e.type === 'jump') sfx.jump(); if (e.type === 'trick') { sfx.trick(); this.fx.burst(at3, 10, { shape: 'star', colors: PARTY, size: 1, g: 4 }); }
+          if (e.type === 'rocketstart') { this.shout('FLYING START!'); this.count('flying'); } if (e.type === 'draft') this.count('drafts'); if (e.type === 'bounce') { sfx.bounce(); this.count('bounces'); }
+          if (e.type === 'charge') { sfx.charge(e.level); if (e.level === 3) this.count('drift3'); } if (e.type === 'bump') sfx.bump();
+          if (e.type === 'wall') { this.facts.walls++; sfx.wall(e.force); this.shake = Math.max(this.shake, Math.min(0.4, e.force * 0.02)); this.fx.burst(at3, 7, { shape: 'spark', color: '#ffe9a0', size: 0.9 }); navigator.vibrate?.(25); }
+          if (e.type === 'jump') sfx.jump(); if (e.type === 'trick') { this.count('tricks'); sfx.trick(); this.fx.burst(at3, 10, { shape: 'star', colors: PARTY, size: 1, g: 4 }); }
           if (e.type === 'land') { sfx.land(); this.fx.burst(at3, 8, { color: '#ffffff', size: 1, grow: 1.4, g: 0, up: 2, alpha: 0.6 }); if (e.trick) sfx.boost(); } if (e.type === 'splat') { sfx.splat(); this.fx.burst(at3, 14, { shape: 'disc', color: this.world.theme.sticky, size: 0.7 }); }
       }
     }
+    for (const e of this.race.events) if (e.type === 'trick') this.views[e.car.i].twirl = 0.001;
     this.race.events.length = 0;
+  }
+
+  // snow, fireflies or drifting bubbles around the camera
+  weather(dt) {
+    const F = this.world.theme.fall; if (!F || Math.random() > F.rate * dt) return;
+    const c = this.cam.position, u = this.vel ||= V(); this.cam.getWorldDirection(u); const far = 12 + Math.random() * 40, w = (Math.random() - 0.5) * 60;
+    this.fx.add({ x: c.x + u.x * far - u.z * w, y: c.y + (F.vy < 0 ? 12 + Math.random() * 8 : Math.random() * 10 - 6), z: c.z + u.z * far + u.x * w, vx: Math.random() * 3 - 1.5, vy: F.vy, vz: Math.random() * 3 - 1.5, drag: 0, life: 3.2, shape: F.shape, color: F.colors[Math.floor(Math.random() * F.colors.length)], size: F.size * (0.6 + Math.random() * 0.8), spin: 0.5 });
   }
 
   drawCars(dt) {
     const tr = this.track, chance = n => Math.random() < n * dt, P = this.tmp, vel = this.vel ||= V();
     for (const v of this.views) {
-      const { c, now, model } = v, trick = c.trickSpin > 0 ? smooth(c.trickSpin / 0.55) * Math.PI * 2 : 0;
-      roadMatrix(tr, now.s, now.d, now.h, now.phi + now.slip + c.spinA + trick, v.m); model.root.matrixWorldNeedsUpdate = true;
+      const { c, now, model } = v; if (v.twirl > 0) { v.twirl += dt; if (v.twirl > 0.55) v.twirl = 0; } // a trick always finishes its turn, even after a short hop
+      const trick = smooth(v.twirl / 0.55) * Math.PI * 2; v.size += ((c.tinyT > 0 ? 0.5 : 1) - v.size) * Math.min(1, dt * 9);
+      roadMatrix(tr, now.s, now.d, now.h, now.phi + now.slip + c.spinA + trick, v.m, v.size); model.root.matrixWorldNeedsUpdate = true;
       const boosting = c.boostT > 0 || c.rocketT > 0; v.lean += ((c.drift ? -c.drift.dir * 0.1 : -c.steer * 0.07) - v.lean) * Math.min(1, dt * 8);
       model.animate(this.t, dt, { v: c.v, steer: c.drift ? -c.drift.dir * 0.6 : c.steer, lean: v.lean, squash: c.squash, boosting });
-      roadMatrix(tr, now.s, now.d, rampHeight(tr, now.s, now.d) + 0.05, now.phi + now.slip, v.blob.matrix); v.blob.matrixWorldNeedsUpdate = true;
+      roadMatrix(tr, now.s, now.d, rampHeight(tr, now.s, now.d) + 0.05, now.phi + now.slip, v.blob.matrix, v.size); v.blob.matrixWorldNeedsUpdate = true;
       v.dome.visible = c.shieldT > 0 && (c.shieldT > 1.5 || Math.sin(this.t * 20) > 0); if (v.dome.visible) { roadMatrix(tr, now.s, now.d, now.h + 1.1, this.t, v.dome.matrix); v.dome.matrixWorldNeedsUpdate = true; }
       if (Math.abs(c.s - this.race.player.s) > 90) continue;
       const spot = (x, y, z) => P.set(x, y, z).applyMatrix4(v.m); vel.set(0, 0, -c.v).transformDirection(v.m).multiplyScalar(c.v);
       if (boosting && chance(48)) { this.fx.trail(c.config.trail, spot(0, 0.7, 2.1), vel, this.t); if (model.jets) for (const j of model.jets) { spot(...j); this.fx.add({ x: P.x, y: P.y, z: P.z, vx: vel.x * 0.5, vy: vel.y * 0.5, vz: vel.z * 0.5, shape: 'flame', color: '#ff9a2e', size: 1, grow: -0.8, life: 0.2 }); } }
       if (c.rocketT > 0 && chance(60)) { spot(0, 0.8, 2.2); this.fx.add({ x: P.x, y: P.y, z: P.z, vx: vel.x * 0.3, vy: 1, vz: vel.z * 0.3, shape: 'flame', color: ['#ff5a1e', '#ffc92e', '#fff0a0'][Math.floor(Math.random() * 3)], size: 2.2, grow: -1.4, life: 0.4 }); }
+      if (c.magnetT > 0 && chance(26)) { spot((Math.random() - 0.5) * 5, 0.4 + Math.random() * 2, -3 - Math.random() * 4); this.fx.add({ x: P.x, y: P.y, z: P.z, vx: vel.x * 0.7, vy: 0.5, vz: vel.z * 0.7, shape: 'spark', color: Math.random() < 0.5 ? '#ff4b5c' : '#ffffff', size: 0.8, grow: -0.6, life: 0.35 }); }
       if (c.drift && !c.air) for (const s of [-1, 1]) if (chance(42)) { spot(s * 0.95, 0.15, 1.3); const lv = c.drift.level; this.fx.add({ x: P.x, y: P.y, z: P.z, vx: vel.x * 0.4 + (Math.random() - 0.5) * 6, vy: 2 + Math.random() * 3, vz: vel.z * 0.4 + (Math.random() - 0.5) * 6, shape: lv ? 'spark' : 'puff', color: LEVEL[lv], size: lv ? 0.45 + lv * 0.14 : 0.8, life: 0.35, g: lv ? 9 : 0, alpha: lv ? 1 : 0.5 }); }
       if (c.off && c.v > 10 && chance(24)) { spot((Math.random() - 0.5) * 1.6, 0.2, 1.4); this.fx.add({ x: P.x, y: P.y, z: P.z, vy: 2, vx: vel.x * 0.2, vz: vel.z * 0.2, color: '#efe3cf', size: 0.7, grow: 1.2, life: 0.5, alpha: 0.6 }); }
     }

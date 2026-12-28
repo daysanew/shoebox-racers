@@ -3,12 +3,14 @@
 const $ = id => document.getElementById(id);
 const centre = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width / 2]; };
 
+const SLIDE = 52; // how far a sliding thumb goes for full lock; past that the middle follows it, so turning back is instant
+
 export class Controls {
   constructor({ onHorn, onPause }) {
     this.pad = $('pad'); this.fingers = new Map(); this.keys = new Set(); this.style = 'buttons'; this.itemTap = false; this.live = false; this.onHorn = onHorn;
     const down = e => { if (!this.live || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); this.press(e); };
     this.pad.addEventListener('pointerdown', down);
-    this.pad.addEventListener('pointermove', e => { const f = this.fingers.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; this.paint(); } });
+    this.pad.addEventListener('pointermove', e => { const f = this.fingers.get(e.pointerId); if (f) { f.x = e.clientX; f.y = e.clientY; f.x0 = Math.max(f.x - SLIDE, Math.min(f.x + SLIDE, f.x0)); this.paint(); } });
     for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, e => { if (this.fingers.delete(e.pointerId)) this.paint(); });
     for (const t of ['touchstart', 'touchmove']) this.pad.addEventListener(t, e => e.preventDefault(), { passive: false });
     document.addEventListener('contextmenu', e => { if (this.live) e.preventDefault(); });
@@ -26,7 +28,8 @@ export class Controls {
   release() { this.fingers.clear(); this.keys.clear(); this.itemTap = false; this.paint(); }
   press(e) {
     const x = e.clientX, y = e.clientY, f = { x, y, x0: x, zone: 'steer' };
-    if (x > innerWidth * 0.5) {
+    const [ax, ay, ar] = centre($('kR')), onArrow = this.style !== 'slide' && x < ax + ar + 10 && y > ay - ar - 14; // on slim phones the arrow reaches past the middle
+    if (x > innerWidth * 0.5 && !onArrow) {
       let best = 1e9;
       for (const [zone, id] of [['drift', 'kDrift'], ['item', 'kItem'], ['horn', 'kHorn']]) { const [a, b, r] = centre($(id)), d = Math.hypot(a - x, b - y) - r; if (d < best) { best = d; f.zone = zone; } }
       if (f.zone === 'item') this.itemTap = true; if (f.zone === 'horn') this.onHorn();
@@ -34,7 +37,7 @@ export class Controls {
     this.fingers.set(e.pointerId, f); this.paint();
   }
   steerOf(f) {
-    if (this.style === 'slide') { const v = (f.x - f.x0) / 52; return Math.abs(v) < 0.08 ? 0 : Math.max(-1, Math.min(1, v)); }
+    if (this.style === 'slide') { const v = (f.x - f.x0) / SLIDE; return Math.abs(v) < 0.08 ? 0 : Math.max(-1, Math.min(1, v)); }
     const [a] = centre($('kL')), [b] = centre($('kR')); return f.x < (a + b) / 2 ? -1 : 1;
   }
   read() { // one simulation step's worth of input

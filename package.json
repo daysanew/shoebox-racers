@@ -1,1 +1,1 @@
-{ "name": "shoebox-racers", "private": true, "type": "module", "scripts": { "test": "node --test" } }
+{ "name": "shoebox-racers", "private": true, "type": "module", "scripts": { "test": "node --test test/game.test.js test/offline.test.js" } }

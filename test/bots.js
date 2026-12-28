@@ -1,9 +1,11 @@
 // Pretend players, used to check the difficulty levels are pitched where we want them.
 import { buildTrack, rng, clamp, at } from '../js/track.js';
-import { TRACKS, SPEEDS, TRIAL_VMAX } from '../js/tracks.js';
+import { TRACKS, SPEEDS, BACK, trackDef, TRIAL_VMAX } from '../js/tracks.js';
 import { createRace, step, autopilot, results, DT } from '../js/sim.js';
 
-export const built = TRACKS.map(buildTrack);
+// every room both ways round; index with the same numbers the game uses
+export const ALL = [...TRACKS.keys()].flatMap(i => [i, i + BACK]).sort((a, b) => a - b);
+export const built = Object.fromEntries(ALL.map(i => [i, buildTrack(trackDef(i))]));
 
 const PLAYERS = {
   // never touches the arrows
@@ -43,7 +45,7 @@ export function play(trackIndex, speed, who, seed, mode = 'race') {
   const P = PLAYERS[who], track = built[trackIndex], sp = SPEEDS.find(x => x.id === speed);
   const me = { name: 'me', isPlayer: true, help: P.help, skill: who === 'expert' ? 1 : 0.6 };
   const drivers = mode === 'trial' ? [me] : sp.skills.map((skill, i) => ({ name: 'r' + i, skill, help: 0.45 })).toSpliced(4, 0, me);
-  const race = createRace({ track, mode, speed, vmax: mode === 'trial' ? TRIAL_VMAX : sp.vmax, laps: TRACKS[trackIndex].laps, drivers, seed });
+  const race = createRace({ track, mode, speed, vmax: mode === 'trial' ? TRIAL_VMAX : sp.vmax, laps: trackDef(trackIndex).laps, drivers, seed });
   const fn = P.make(rng(seed + 99)), stats = {};
   let t = 0;
   while (!race.player.finished && t < 400) {
@@ -58,17 +60,11 @@ export function play(trackIndex, speed, who, seed, mode = 'race') {
 }
 
 if (process.argv[1]?.endsWith('bots.js')) {
-  const N = 12, avg = a => a.reduce((x, y) => x + y, 0) / a.length;
-  for (const speed of ['easy', 'medium', 'hard']) {
-    for (const who of ['idle', 'kid', 'teen', 'expert']) {
-      const row = TRACKS.map((_, i) => {
-        const rs = Array.from({ length: N }, (_, s) => play(i, speed, who, s * 7 + 1));
-        return `${avg(rs.map(r => r.place)).toFixed(1)} (${Math.round(100 * rs.filter(r => r.place === 1).length / N)}%w ${avg(rs.map(r => r.time)).toFixed(0)}s)`;
-      });
-      console.log(speed.padEnd(7), who.padEnd(7), row.join('  '));
-    }
+  // node test/bots.js [races each]   one row per room: place (wins) seconds
+  const N = +process.argv[2] || 12, avg = a => a.reduce((x, y) => x + y, 0) / a.length, kinds = [['easy', 'idle'], ['easy', 'kid'], ['medium', 'kid'], ['medium', 'teen'], ['medium', 'expert'], ['hard', 'teen'], ['hard', 'expert']];
+  console.log('room'.padEnd(15), kinds.map(k => k.join(' ').padEnd(17)).join(''), 'trial kid / teen / expert');
+  for (const i of ALL) {
+    const cells = kinds.map(([speed, who]) => { const rs = Array.from({ length: N }, (_, s) => play(i, speed, who, s * 7 + 1)); return `${avg(rs.map(r => r.place)).toFixed(1)} ${String(Math.round(100 * rs.filter(r => r.place === 1).length / N)).padStart(3)}% ${avg(rs.map(r => r.time)).toFixed(0)}s`.padEnd(17); });
+    console.log(built[i].id.padEnd(15), cells.join(''), ['kid', 'teen', 'expert'].map(w => play(i, 'medium', w, 5, 'trial').time.toFixed(1)).join(' / '));
   }
-  for (const who of ['kid', 'teen', 'expert']) console.log('trial', who, TRACKS.map((_, i) => play(i, 'medium', who, 5, 'trial').time.toFixed(1)).join('  '));
-  console.log('expert events', play(3, 'hard', 'expert', 3).stats);
-  console.log('teen events', play(3, 'hard', 'teen', 3).stats);
 }

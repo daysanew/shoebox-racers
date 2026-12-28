@@ -2,6 +2,7 @@
 // of prop costs one draw call however many are scattered about.
 // A colour starting with '*' glows.
 import { THREE, Kit, slab, box, ball, cyl, cone, torus, lathe, tube, flat, side, crease, canvas, texture } from './kit.js';
+import { MORE_PROPS, MORE_MOVERS } from './props-more.js';
 const PI = Math.PI;
 
 export function bake(kit) {
@@ -41,6 +42,7 @@ export function letterBlock(size = 9) {
 const K = fn => (...a) => { const k = new Kit(); fn(k, ...a); return k; };
 
 export const PROPS = {
+  ...MORE_PROPS,
   crayon: K((k, c = '#1f9d49') => { k.add(cyl(1.3, 1.3, 13, 14), c, [0, 6.5, 0]); k.add(cyl(0.4, 1.15, 2.6, 14), c, [0, 14.2, 0]); k.add(cyl(1.36, 1.36, 0.7, 14), '#26262b', [0, 2.2, 0]); k.add(cyl(1.36, 1.36, 0.7, 14), '#26262b', [0, 11.4, 0]); k.add(cyl(1.33, 1.33, 7, 14), '#f7efe0', [0, 6.8, 0]); }),
   pencil: K((k, c = '#ffc91f') => { k.add(crease(cyl(1, 1, 22, 6)), c, [0, 1, 0], [PI / 2, 0, 0]); k.add(crease(cone(1, 3.2, 6)), '#efc997', [0, 1, 12.6], [PI / 2, 0, 0]); k.add(cone(0.36, 1.2, 6), '#2b2b30', [0, 1, 13.7], [PI / 2, 0, 0]); k.add(cyl(1.02, 1.02, 1.6, 12), '#c9d0d8', [0, 1, -11.6], [PI / 2, 0, 0]); k.add(cyl(0.95, 0.95, 1.8, 12), '#ff7f9f', [0, 1, -13.2], [PI / 2, 0, 0]); }),
   brick: K((k, c = '#e3262e') => { k.add(slab(8, 4, 4, 0.2), c, [0, 2, 0]); for (let i = 0; i < 4; i++) for (const z of [-1, 1]) k.add(cyl(0.6, 0.6, 0.7, 14), c, [-3 + i * 2, 4.3, z]); }),
@@ -90,6 +92,7 @@ export const PROPS = {
 
 // Things that wander across the road
 export const MOVERS = {
+  ...MORE_MOVERS,
   mouse: K(k => { k.add(ball(1.1, 18, 12), '#9aa3b5', [0, 0.95, 0], [0, 0, 0], [1.35, 0.85, 0.95]); k.both(ball(0.5, 12, 8), '#ff9fbf', [0, 0, 0], [0, 0, 0], [0.01, 0.01, 0.01]); for (const z of [0.55, -0.55]) { k.add(ball(0.46, 12, 8), '#ffb3cb', [0.55, 1.75, z], [0, 0, 0], [0.35, 1, 1]); k.add(ball(0.13, 8, 6), '#15151a', [1.22, 1.25, z * 0.7]); } k.add(ball(0.17, 8, 6), '#e3262e', [1.52, 0.95, 0]); k.add(tube([[-1.3, 0.8, 0], [-2.1, 1, 0.3], [-2.7, 0.6, -0.2]], 0.09, 10, 6), '#ff9fbf'); k.add(torus(0.34, 0.1, 6, 14), '#ffbf3a', [-0.3, 2.35, 0.3]); k.add(torus(0.34, 0.1, 6, 14), '#ffbf3a', [-0.3, 2.35, -0.3]); k.add(cyl(0.07, 0.07, 0.6, 6), '#ffbf3a', [-0.3, 1.9, 0]); }),
   orange: K(k => { k.add(ball(1.5, 20, 14), '#ff8a1e', [0, 1.5, 0]); k.add(cyl(0.16, 0.2, 0.3, 6), '#4a6b2a', [0, 3, 0]); k.add(ball(0.3, 8, 6), '#4fae3e', [0.35, 3, 0], [0, 0, 0], [1.4, 0.3, 0.7]); }),
   ladybird: K(k => { k.add(new THREE.SphereGeometry(1.5, 20, 10, 0, PI * 2, 0, PI / 2), '#e3262e', [0, 0.35, 0], [0, 0, 0], [1.15, 0.9, 1]); k.add(ball(0.75, 14, 10), '#1d1d22', [1.55, 0.75, 0]); k.add(box(3, 0.06, 0.09), '#1d1d22', [0, 1.7, 0]); for (const [x, y, z] of [[0.5, 1.45, 0.65], [0.5, 1.45, -0.65], [-0.6, 1.35, 0.8], [-0.6, 1.35, -0.8]]) k.add(ball(0.3, 10, 8), '#1d1d22', [x, y, z], [0, 0, 0], [1, 0.5, 1]); for (const z of [0.3, -0.3]) { k.add(ball(0.2, 8, 6), '#ffffff', [2.05, 1.1, z]); k.add(ball(0.1, 8, 6), '#15151a', [2.2, 1.12, z]); } }),

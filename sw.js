@@ -6,8 +6,8 @@ const FILES = [
   './', 'manifest.webmanifest', 'css/style.css',
   'fonts/atkinson-hyperlegible-latin-400-normal.woff2', 'fonts/atkinson-hyperlegible-latin-700-normal.woff2', 'fonts/bowlby-one-latin-400-normal.woff2',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-mask-512.png',
-  'js/audio.js', 'js/cars.js', 'js/controls.js', 'js/full.js', 'js/fx.js', 'js/gfx.js', 'js/ghost.js', 'js/icons.js', 'js/kit.js', 'js/main.js', 'js/paint.js',
-  'js/parts.js', 'js/props.js', 'js/run.js', 'js/showroom.js', 'js/sim.js', 'js/store.js', 'js/themes.js', 'js/track.js', 'js/tracks.js', 'js/ui.js', 'js/world.js',
+  'js/audio.js', 'js/carbits.js', 'js/cars-more.js', 'js/cars.js', 'js/controls.js', 'js/cups.js', 'js/full.js', 'js/fx.js', 'js/gfx.js', 'js/ghost.js', 'js/icons.js', 'js/kit.js', 'js/main.js', 'js/paint.js',
+  'js/parts.js', 'js/props-more.js', 'js/props.js', 'js/run.js', 'js/showroom.js', 'js/sim.js', 'js/stickers.js', 'js/store.js', 'js/themes.js', 'js/track.js', 'js/tracks.js', 'js/ui.js', 'js/world.js',
   'vendor/three.core.min.js', 'vendor/three.module.min.js',
 ];
 

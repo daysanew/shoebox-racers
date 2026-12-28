@@ -94,7 +94,7 @@ export class Kit {
     this.bins.get(mat).push(g);
     return this;
   }
-  both(geo, mat, p, r = [0, 0, 0], s = 1) { // left and right pair
+  both(geo, mat, p = [0, 0, 0], r = [0, 0, 0], s = 1) { // left and right pair
     const sc = Array.isArray(s) ? s : [s, s, s];
     this.add(geo, mat, p, r, sc);
     return this.add(geo, mat, [-p[0], p[1], p[2]], [r[0], -r[1], -r[2]], [-sc[0], sc[1], sc[2]]);

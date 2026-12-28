@@ -2,13 +2,13 @@
 import { THREE, canvas } from './kit.js';
 import { starPath } from './paint.js';
 
-const N = 700, SHAPE = { puff: 0, star: 1, bubble: 2, heart: 3, square: 4, flame: 5, spark: 6, disc: 7 };
+const N = 700, SHAPE = { puff: 0, star: 1, bubble: 2, heart: 3, square: 4, flame: 5, spark: 6, disc: 7, flake: 8, note: 9, bolt: 10, coin: 11 };
 const pick = a => a[Math.floor(Math.random() * a.length)], R = (a = 1) => (Math.random() - 0.5) * 2 * a;
 const PARTY = ['#ff4b6b', '#ffd02e', '#3ad0ff', '#7dff6a', '#b06aff', '#ff8a1e'];
 const col = new THREE.Color();
 
 function atlas() {
-  const c = canvas(512, 256, g => {
+  const c = canvas(512, 384, g => {
     const cell = (i, fn) => { g.save(); g.translate((i % 4) * 128 + 64, Math.floor(i / 4) * 128 + 64); g.fillStyle = '#fff'; g.strokeStyle = '#fff'; fn(); g.restore(); };
     const soft = (r, a, b) => { const k = g.createRadialGradient(0, 0, 0, 0, 0, r); k.addColorStop(0, `rgba(255,255,255,${a})`); k.addColorStop(0.6, `rgba(255,255,255,${b})`); k.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = k; g.beginPath(); g.arc(0, 0, r, 0, 7); g.fill(); };
     cell(0, () => soft(58, 0.95, 0.7));
@@ -19,6 +19,10 @@ function atlas() {
     cell(5, () => { soft(58, 1, 0.85); });
     cell(6, () => { g.beginPath(); g.moveTo(0, -56); g.quadraticCurveTo(7, -7, 56, 0); g.quadraticCurveTo(7, 7, 0, 56); g.quadraticCurveTo(-7, 7, -56, 0); g.quadraticCurveTo(-7, -7, 0, -56); g.fill(); });
     cell(7, () => { g.beginPath(); g.arc(0, 0, 52, 0, 7); g.fill(); });
+    cell(8, () => { g.lineCap = 'round'; g.lineWidth = 10; for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -50); g.moveTo(0, -28); g.lineTo(-14, -42); g.moveTo(0, -28); g.lineTo(14, -42); g.stroke(); } });
+    cell(9, () => { for (const x of [-26, 24]) { g.beginPath(); g.ellipse(x, 34 - (x > 0 ? 8 : 0), 18, 13, -0.4, 0, 7); g.fill(); } g.fillRect(-16, -38, 9, 72); g.fillRect(34, -46, 9, 72); g.beginPath(); g.moveTo(-16, -40); g.lineTo(43, -50); g.lineTo(43, -30); g.lineTo(-16, -20); g.fill(); });
+    cell(10, () => { g.beginPath(); [[12, -56], [-34, 8], [-4, 8], [-14, 56], [34, -12], [4, -12]].forEach(q => g.lineTo(...q)); g.fill(); });
+    cell(11, () => { g.beginPath(); g.arc(0, 0, 52, 0, 7); g.fill(); g.globalCompositeOperation = 'destination-out'; g.globalAlpha = 0.45; g.lineWidth = 8; g.beginPath(); g.arc(0, 0, 36, 0, 7); g.stroke(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; });
   });
   const t = new THREE.CanvasTexture(c); t.premultiplyAlpha = false; return t;
 }
@@ -31,7 +35,7 @@ export class Particles {
     this.mat = new THREE.ShaderMaterial({
       uniforms: { map: { value: atlas() }, scale: { value: 500 } }, transparent: true, depthWrite: false,
       vertexShader: 'attribute vec4 tint; attribute vec3 info; varying vec4 vT; varying vec2 vI; uniform float scale; void main(){ vT=tint; vI=info.yz; vec4 m=modelViewMatrix*vec4(position,1.0); gl_Position=projectionMatrix*m; gl_PointSize=min(220.0, info.x*scale/max(0.1,-m.z)); }',
-      fragmentShader: 'uniform sampler2D map; varying vec4 vT; varying vec2 vI; void main(){ vec2 q=gl_PointCoord-0.5; float c=cos(vI.x),s=sin(vI.x); q=mat2(c,s,-s,c)*q; if(max(abs(q.x),abs(q.y))>0.49) discard; q+=0.5; float i=floor(vI.y+0.5); vec2 cell=vec2(mod(i,4.0),floor(i/4.0)); vec4 t=texture2D(map, vec2((cell.x+q.x)/4.0, 1.0-(cell.y+q.y)/2.0)); gl_FragColor=vec4(vT.rgb, t.a*vT.a); if(gl_FragColor.a<0.01) discard; #include <colorspace_fragment>\n }'.replace('#include', '\n#include'),
+      fragmentShader: 'uniform sampler2D map; varying vec4 vT; varying vec2 vI; void main(){ vec2 q=gl_PointCoord-0.5; float c=cos(vI.x),s=sin(vI.x); q=mat2(c,s,-s,c)*q; if(max(abs(q.x),abs(q.y))>0.49) discard; q+=0.5; float i=floor(vI.y+0.5); vec2 cell=vec2(mod(i,4.0),floor(i/4.0)); vec4 t=texture2D(map, vec2((cell.x+q.x)/4.0, 1.0-(cell.y+q.y)/3.0)); gl_FragColor=vec4(vT.rgb, t.a*vT.a); if(gl_FragColor.a<0.01) discard; #include <colorspace_fragment>\n }'.replace('#include', '\n#include'),
     });
     this.mesh = new THREE.Points(g, this.mat); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5;
   }
@@ -63,6 +67,11 @@ export class Particles {
     if (id === 'hearts') this.add({ ...b, shape: 'heart', color: pick(['#ff4b7d', '#ff8ab0', '#ff2f5a']), size: 1.15, life: 0.9, turn: R(0.4), spin: R(0.8), vy: 2.4 });
     if (id === 'confetti') for (let i = 0; i < 2; i++) this.add({ ...b, shape: 'square', color: pick(PARTY), size: 0.75, life: 1, g: 5, vy: 4 + R(1), vx: b.vx + R(2), vz: b.vz + R(2), spin: R(12) });
     if (id === 'fire') { this.add({ ...b, shape: 'flame', color: pick(['#ff5a1e', '#ff8a1e', '#ffc92e']), size: 1.5, grow: -0.9, life: 0.45, vy: 2.5 }); this.add({ ...b, shape: 'flame', color: '#fff0a0', size: 0.8, grow: -0.5, life: 0.25 }); }
+    if (id === 'snow') this.add({ ...b, shape: 'flake', color: pick(['#ffffff', '#cdefff', '#e8f8ff']), size: 1.05, life: 1, g: 1, spin: R(3) });
+    if (id === 'notes') this.add({ ...b, shape: 'note', color: pick(['#ff5fa2', '#3ad0ff', '#ffe14d', '#ffffff']), size: 1.2, life: 1, vy: 3, turn: R(0.3), spin: R(0.6) });
+    if (id === 'slime') this.add({ ...b, shape: 'disc', color: pick(['#5dff3b', '#8dff5a', '#37d61f']), size: 0.5 + Math.random() * 0.6, grow: -0.2, life: 0.8, g: 9, vy: 3.5 });
+    if (id === 'bolts') this.add({ ...b, shape: 'bolt', color: pick(['#fff35a', '#ffffff', '#7fe9ff']), size: 1.3, life: 0.4, turn: R(0.8), spin: 0 });
+    if (id === 'coins') this.add({ ...b, shape: 'coin', color: pick(['#ffc52e', '#ffe07a']), size: 0.95, life: 0.9, g: 8, vy: 5, turn: 0, spin: 0 });
     if (id === 'rainbow') this.add({ ...b, shape: 'disc', color: `hsl(${(t * 420) % 360}, 95%, 62%)`, size: 1.2, grow: 0.3, life: 1, vx: 0, vz: 0, vy: 0.6 });
   }
   burst(at, n, o) { for (let i = 0; i < n; i++) this.add({ x: at.x, y: at.y + 0.6, z: at.z, vx: R(o.speed || 8), vy: Math.random() * (o.up || 7), vz: R(o.speed || 8), life: 0.5 + Math.random() * 0.5, g: 12, ...o, color: o.colors ? pick(o.colors) : o.color }); }

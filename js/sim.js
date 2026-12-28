@@ -1,19 +1,20 @@
 // The race itself: driving, drifting, items, rivals, laps. No graphics and no
 // sound in here - it only pushes to race.events, which the rest of the game reads.
-import { at, flagAt, gap, rampHeight, clamp, mod, rng } from './track.js';
+import { at, flagAt, gap, rampAt, rampHeight, clamp, rng } from './track.js';
 
 export const DT = 1 / 60;
 export const COUNTDOWN = 3.9;
-export const ITEMS = ['turbo', 'bubble', 'marbles', 'sock', 'rocket'];
+export const ITEMS = ['turbo', 'bubble', 'marbles', 'sock', 'rocket', 'magnet', 'shrink'];
 export const DRIFT_LEVELS = [0.65, 1.45, 2.5];
 const DRIFT_BOOST = [0.65, 1.15, 1.8];
-const TURN = 1.8;
+const TURN = 2.05;
+const GRIP = 6; // how firmly the car straightens up once the thumb lifts
 
 export function createRace({ track, mode = 'race', speed = 'easy', vmax = 36, laps = 3, drivers, seed = 1 }) {
   const r = rng(seed);
   const race = {
     track, mode, speed, vmax, laps, rand: r, clock: -COUNTDOWN, time: 0, phase: 'grid',
-    cars: [], marbles: [], socks: [], events: [], mercy: 6, finishers: 0,
+    cars: [], marbles: [], socks: [], events: [], crossed: [], mercy: 6, finishers: 0,
     boxes: track.boxes.map(b => ({ ...b, t: 0 })), coins: track.coins.map(c => ({ ...c, t: 0 })),
     withItems: mode === 'race',
   };
@@ -21,8 +22,8 @@ export function createRace({ track, mode = 'race', speed = 'easy', vmax = 36, la
     race.cars.push({
       i, name: d.name, config: d.config, isPlayer: !!d.isPlayer, help: d.help || 0, skill: d.skill ?? 0.5,
       s: -5 - i * 4.2, d: (i % 2 ? 1 : -1) * track.W * 0.42, phi: 0, v: 0, h: 0, vh: 0, air: false, ground: 0,
-      steer: 0, drift: null, driftHeld: false, brakeT: 0, slip: 0, trick: false, trickSpin: 0,
-      boostT: 0, boostK: 1, spinT: 0, spinA: 0, invulnT: 0, shieldT: 0, rocketT: 0, draftT: 0,
+      steer: 0, drift: null, driftHeld: false, brakeT: 0, slip: 0, trick: false, idleT: 0,
+      boostT: 0, boostK: 1, spinT: 0, spinLen: 1, spinA: 0, magnetT: 0, tinyT: 0, pressT: 9, wantT: 0, invulnT: 0, shieldT: 0, rocketT: 0, draftT: 0,
       item: null, rollT: 0, holdT: 0, coins: 0, lap: 1, rank: i + 1, finished: false, finishTime: 0,
       lane: (r() * 2 - 1) * 0.45, laneT: 0, alert: true, pace: 1, revT: 0, squash: 0, padT: 0,
     });
@@ -38,7 +39,7 @@ export function boost(c, time, k) { c.boostT = Math.max(c.boostT, time); c.boost
 function hit(race, c) {
   if (c.rocketT > 0 || c.invulnT > 0 || c.finished) return false;
   if (c.shieldT > 0) { c.shieldT = 0; c.invulnT = 0.8; emit(race, 'pop', c); return false; }
-  c.spinT = c.help > 0.5 ? 0.8 : 1.1;
+  c.spinT = c.spinLen = c.help > 0.5 ? 0.8 : 1.1;
   c.invulnT = c.spinT + 1.6;
   c.drift = null; c.boostT = 0; c.v *= 0.5;
   c.coins = Math.max(0, c.coins - (c.help > 0.5 ? 1 : 3));
@@ -48,7 +49,7 @@ function hit(race, c) {
 
 function pickItem(race, c) {
   const n = race.cars.length, r = n > 1 ? (c.rank - 1) / (n - 1) : 0;
-  const w = { turbo: 3 + r * 3, bubble: 2.2, marbles: 3 * (1 - r) + 0.4, sock: r > 0 ? 3 : 0, rocket: r >= 0.75 ? 2.4 : 0 };
+  const w = { turbo: 3 + r * 3, bubble: 2.2, marbles: 3 * (1 - r) + 0.4, sock: r > 0 ? 3 : 0, rocket: r >= 0.75 ? 2.4 : 0, magnet: r > 0 ? 1.8 : 0, shrink: r >= 0.4 ? 1.7 : 0 };
   let total = 0, x;
   for (const k of ITEMS) total += w[k];
   x = race.rand() * total;
@@ -58,11 +59,20 @@ function pickItem(race, c) {
 
 export function useItem(race, c) {
   const k = c.item;
-  if (!k || c.spinT > 0 || c.finished) return;
+  if (c.finished) return;
+  if (!k) { if (c.rollT > 0.12) c.rollT = 0.12; return; } // an impatient tap stops the wheel early
+  if (c.spinT > 0) { c.wantT = c.spinT + 0.1; return; } // remembered until the car stops spinning
+  c.wantT = 0;
   c.item = null;
   if (k === 'turbo') boost(c, 1.5, 1.42);
   if (k === 'bubble') c.shieldT = 8;
-  if (k === 'rocket') { c.rocketT = 3.6; c.drift = null; }
+  if (k === 'rocket') { c.rocketT = 3.6; c.tinyT = 0; c.drift = null; }
+  if (k === 'magnet') c.magnetT = 6;
+  if (k === 'shrink') for (const o of race.cars) {
+    if (o === c || o.finished || o.s < c.s || o.rocketT > 0 || o.invulnT > 0 || (o.isPlayer && race.speed === 'easy')) continue;
+    if (o.shieldT > 0) { o.shieldT = 0; o.invulnT = 0.8; emit(race, 'pop', o); continue; }
+    o.tinyT = 4; emit(race, 'tiny', o, { by: c });
+  }
   if (k === 'marbles') for (const o of [-1.9, 0, 1.9]) race.marbles.push({ s: c.s - 4.5, d: c.d + o, t: 30, owner: c, arm: 0.5 });
   if (k === 'sock') {
     let target = null;
@@ -98,7 +108,7 @@ export function autopilot(race, c, dt = DT) {
   }
   want = clamp(want, -w + 1, w - 1);
   const wantPhi = clamp((want - c.d) * 0.07, -0.42, 0.42);
-  const yaw = k * v * Math.cos(c.phi) / Math.max(0.4, 1 - k * c.d) + (wantPhi - c.phi) * 4.5;
+  const yaw = k * v * Math.cos(c.phi) / Math.max(0.4, 1 - k * c.d) + (wantPhi - c.phi) * 4.5 + (c.drift ? 0 : c.phi * GRIP * grip(tr, c) * (1 - Math.abs(c.steer)));
   if (c.drift) {
     ctl.drift = Math.abs(meanK(tr, c.s, c.s + v * 0.4)) * v > 0.5 && Math.sign(k || c.drift.dir) === c.drift.dir;
     ctl.steer = clamp((yaw * c.drift.dir - 1.35) / 1.2, -1, 1) * c.drift.dir;
@@ -116,7 +126,8 @@ export function autopilot(race, c, dt = DT) {
     if (c.holdT <= 0) {
       let go = false;
       if (c.item === 'turbo' || c.item === 'rocket') go = Math.abs(kA) < 0.02;
-      else if (c.item === 'bubble') go = true;
+      else if (c.item === 'bubble' || c.item === 'magnet') go = true;
+      else if (c.item === 'shrink') go = c.rank > 1 && (race.player.s < c.s || race.mercy <= 0);
       else if (c.item === 'marbles') go = race.cars.some(o => o !== c && c.s - o.s > 4 && c.s - o.s < 26 && (!o.isPlayer || race.mercy <= 0));
       else {
         let t = null;
@@ -125,18 +136,20 @@ export function autopilot(race, c, dt = DT) {
       }
       if (go) {
         ctl.item = true;
-        if (c.item === 'sock' || c.item === 'marbles') race.mercy = { easy: 22, medium: 9, hard: 3 }[race.speed] ?? 9;
+        if (c.item === 'sock' || c.item === 'marbles' || c.item === 'shrink') race.mercy = { easy: 22, medium: 9, hard: 3 }[race.speed] ?? 9;
       }
     }
   }
   return ctl;
 }
 
+const iceAt = (tr, s) => tr.ice.some(p => { const g = gap(tr, p.s, s); return g > 0 && g < p.len; });
+const grip = (tr, c) => c.air ? 0.4 : iceAt(tr, c.s) ? 0.22 : 1;
 export const moverD = (race, m, lead = 0) => m.amp * Math.sin((Math.max(0, race.clock) + lead) * m.rate * 2 + m.phase);
 
 function updateCar(race, c, ctl, dt) {
   const tr = race.track, vmax = race.vmax;
-  for (const t of ['boostT', 'spinT', 'invulnT', 'shieldT', 'rocketT', 'padT']) if (c[t] > 0) c[t] = Math.max(0, c[t] - dt);
+  for (const t of ['boostT', 'spinT', 'invulnT', 'shieldT', 'rocketT', 'padT', 'magnetT', 'tinyT', 'wantT']) if (c[t] > 0) c[t] = Math.max(0, c[t] - dt);
   if (c.boostT <= 0) c.boostK = 1;
   c.squash *= Math.exp(-dt * 9);
   if (c.rollT > 0) {
@@ -145,23 +158,29 @@ function updateCar(race, c, ctl, dt) {
   }
   const rocket = c.rocketT > 0, spinning = c.spinT > 0;
   if (rocket) ctl = { steer: ctl.steer * 0.5, drift: false };
-  if (spinning) { ctl = { steer: 0, drift: false }; c.spinA += dt * 11; } else c.spinA = 0;
+  // two whole turns, slowing down, so the car always ends up facing the way it is going
+  if (spinning) { const q = c.spinT / c.spinLen; ctl = { steer: 0, drift: false }; c.spinA = (1 - q * q) * Math.PI * 4; } else c.spinA = 0;
+  if (c.wantT > 0 && !spinning && c.item) useItem(race, c);
 
   const w = at(tr, tr.width, c.s), sh = at(tr, tr.shoulder, c.s), k = at(tr, tr.kappa, c.s);
   const inLoop = flagAt(tr, tr.loop, c.s) || flagAt(tr, tr.loop, c.s + 14);
   const help = Math.max(c.help, rocket ? 1 : 0, inLoop ? 0.8 : 0, spinning ? 0.9 : 0, 0.12);
-  c.steer += (ctl.steer - c.steer) * (1 - Math.exp(-dt * 11));
+  const G = grip(tr, c), icy = G < 0.3;
+  c.idleT = ctl.steer || ctl.drift ? Math.max(0, c.idleT - dt * 12) : c.idleT + dt;
+  // letting go or turning the other way answers faster than winding on lock
+  c.steer += (ctl.steer - c.steer) * (1 - Math.exp(-dt * (icy ? 7 : Math.abs(ctl.steer) < Math.abs(c.steer) || ctl.steer * c.steer < 0 ? 24 : 13)));
 
   // drifting: hold to slide, release for a boost that grows with time held
   const pressed = ctl.drift && !c.driftHeld;
+  c.pressT = pressed ? 0 : c.pressT + dt;
   let braking = false;
   if (c.air) {
     if (pressed && !c.trick) { c.trick = true; emit(race, 'trick', c); }
   } else if (ctl.drift && !c.drift && !spinning) {
     if (Math.abs(ctl.steer) > 0.3 && c.v > vmax * 0.45) {
       c.drift = { dir: Math.sign(ctl.steer), t: 0, level: 0 };
-      c.squash = -0.5; emit(race, 'hop', c);
-    } else { c.brakeT += dt; braking = c.brakeT > 0.25; }
+      c.squash = -0.5; c.phi += c.drift.dir * 0.05; emit(race, 'hop', c);
+    } else { c.brakeT += dt; braking = c.brakeT > 0.25 && c.help <= 0.5; }
   }
   if (!ctl.drift) {
     c.brakeT = 0;
@@ -176,17 +195,18 @@ function updateCar(race, c, ctl, dt) {
   if (c.drift) {
     const inward = c.steer * c.drift.dir;
     yaw = c.drift.dir * (1.35 + 1.2 * inward);
-    c.drift.t += dt * (0.75 + 0.45 * Math.max(0, inward));
+    c.drift.t += dt * (0.75 + 0.45 * Math.max(0, inward)) * (icy ? 1.5 : 1);
     const lv = DRIFT_LEVELS.filter(x => c.drift.t >= x).length;
     if (lv > c.drift.level) { c.drift.level = lv; emit(race, 'charge', c, { level: lv }); }
     if (c.v < vmax * 0.35) c.drift = null;
-  } else yaw = c.steer * TURN * (1 - help * 0.25) * clamp(c.v / 12, 0, 1);
+  } else yaw = c.steer * TURN * (1 - help * 0.25) * clamp(c.v / 12, 0, 1) * (c.steer * c.phi < 0 ? 1.5 : 1);
   if (c.air) yaw *= 0.45;
 
   // heading is measured against the road, so the road's own bend turns us the other way
   const along = c.v * Math.cos(c.phi) / Math.max(0.4, 1 - k * c.d);
   const assist = c.drift ? help * 0.35 : help;
-  c.phi += (yaw - k * along * (1 - assist) - c.phi * (0.3 + assist * 2.2)) * dt;
+  const settle = c.drift ? 0 : GRIP * G * (1 - Math.abs(c.steer));
+  c.phi += (yaw - k * along * (1 - assist) - c.phi * (0.3 + assist * 2.2 + settle)) * dt;
   const over = Math.abs(c.d) - w * 0.72;
   if (help > 0.4 && over > 0) c.phi -= Math.sign(c.d) * Math.min(1, over / 3) * help * 2.4 * dt;
   c.phi = clamp(c.phi, -1.1, 1.1);
@@ -201,13 +221,14 @@ function updateCar(race, c, ctl, dt) {
     if (into > 0) {
       if (into * c.v > 7) { emit(race, 'wall', c, { side, force: into * c.v }); c.squash = 0.35; if (into > 0.35) c.drift = null; }
       c.v *= 1 - Math.min(0.45, into * into * 1.5 + into * 0.08) * soft;
-      c.phi *= -0.3;
+      c.phi = into > 0.35 ? c.phi * -0.12 : 0; // glance off big hits, slide along small ones
     }
     if (!rocket) c.v = Math.max(vmax * 0.35, c.v - 12 * soft * dt);
   }
 
   // how fast do we want to go right now?
   const off = Math.abs(c.d) > w && !c.air, fast = c.boostT > 0 || rocket;
+  const chase = c.magnetT > 0 && race.cars.some(o => o !== c && !o.finished && o.s > c.s + 3 && o.s < c.s + 70);
   let target = vmax * c.pace * (1 + Math.min(c.coins, 10) * 0.004);
   const stuck = !c.air && tr.sticky.some(p => { const g = gap(tr, p.s, c.s); return g > 0 && g < p.len && Math.abs(c.d - p.d) < p.w / 2; });
   if (rocket) target *= 1.5;
@@ -218,6 +239,8 @@ function updateCar(race, c, ctl, dt) {
     if (braking) target *= 0.42;
     if (!c.drift) target *= 1 - Math.abs(c.steer) * 0.05 * (1 - help);
   }
+  if (chase && !fast) target *= 1.13;
+  if (c.tinyT > 0) target *= 0.8;
   c.wasStuck = stuck; c.off = off;
   if (spinning) target *= 0.2;
   if (!inLoop) target *= 1 - at(tr, tr.slope, c.s) * 0.35;
@@ -226,18 +249,28 @@ function updateCar(race, c, ctl, dt) {
   else c.v += (target - c.v) * (1 - Math.exp(-dt * (spinning ? 2.6 : braking || stuck ? 3.4 : 1.5)));
 
   // up and down: ramps launch, everything else hugs the plastic
-  const g = rampHeight(tr, c.s, c.d);
+  let g = rampHeight(tr, c.s, c.d);
+  if (g > (c.air ? c.h : c.ground) + 0.7) { // met the side of a ramp, not the bottom of it: slide along
+    const r = rampAt(tr, c.s, c.d), side = Math.sign(c.d - r.d) || 1;
+    c.d = r.d + side * (r.w / 2 + 0.01); if (c.phi * side < 0) c.phi = 0; g = 0;
+  }
+  const launch = up => {
+    c.air = true; c.vh = up; emit(race, 'jump', c);
+    // young drivers get their trick for free; pressing a moment early counts too
+    c.trick = (c.help > 0.5 && c.isPlayer) || (c.pressT < 0.22 && !c.drift); if (c.trick) emit(race, 'trick', c);
+  };
+  const gravity = tr.def.gravity || 30;
   if (!c.air) {
-    if (g < c.ground - 0.4) { c.air = true; c.vh = c.v * 0.235; c.h = c.ground; c.trick = c.help > 0.5 && c.isPlayer; c.trickSpin = 0; emit(race, 'jump', c); if (c.trick) emit(race, 'trick', c); }
+    const b = tr.bounces.find(p => Math.abs(gap(tr, p.s, c.s)) < p.r && Math.abs(c.d - p.d) < p.r);
+    if (b) { c.h = c.ground = 0; c.squash = 0.8; emit(race, 'bounce', c); launch(gravity * 0.42); }
+    else if (g < c.ground - 0.4) { c.h = c.ground; launch(c.v * 0.235); }
     else { c.h = g; c.ground = g; }
   }
   if (c.air) {
-    c.vh -= 30 * dt; c.h += c.vh * dt;
-    if (c.trick) c.trickSpin += dt;
+    c.vh -= gravity * dt; c.h += c.vh * dt;
     if (c.h <= g) {
       c.h = g; c.ground = g; c.air = false; c.squash = 0.6; emit(race, 'land', c, { trick: c.trick });
       if (c.trick) { boost(c, 0.8, 1.28); c.trick = false; }
-      c.trickSpin = 0;
     }
   }
 
@@ -249,7 +282,8 @@ function updateCar(race, c, ctl, dt) {
     }
   }
   for (const q of race.coins) {
-    if (q.t <= 0 && Math.abs(c.d - q.d) < 1.9 && Math.abs(gap(tr, c.s, q.s)) < 1.8 && Math.abs(c.h + 0.8 - (q.h || 0.8)) < 2.3) {
+    const pull = c.magnetT > 0;
+    if (q.t <= 0 && Math.abs(c.d - q.d) < (pull ? 9 : 1.9) && Math.abs(gap(tr, c.s, q.s)) < (pull ? 7 : 1.8) && (pull || Math.abs(c.h + 0.8 - (q.h || 0.8)) < 2.3)) {
       q.t = 7; c.coins++; emit(race, 'coin', c, { at: q });
     }
   }
@@ -273,8 +307,8 @@ function updateCar(race, c, ctl, dt) {
   if (lap > c.lap && !c.finished) {
     c.lap = lap;
     if (lap > race.laps) {
-      c.finished = true; c.finishTime = race.time; c.place = ++race.finishers; c.drift = null;
-      emit(race, 'finish', c, { place: c.place });
+      // cars cross between two ticks, so work out exactly when
+      c.finished = true; c.finishTime = race.time - Math.min(dt, (c.s - race.laps * tr.length) / Math.max(1, along)); c.drift = null; race.crossed.push(c);
     } else emit(race, 'lap', c, { lap });
   }
 }
@@ -300,11 +334,12 @@ function collide(race) {
 }
 
 function paceRivals(race) {
-  const p = race.player, L = race.track.length;
+  const p = race.player;
   for (const c of race.cars) {
     if (c.isPlayer || race.mode !== 'race') { continue; }
     const lead = c.s - p.s;
-    if (race.speed === 'easy') c.pace = lead > 4 ? clamp(0.86 - lead / 260, 0.66, 0.86) : clamp(0.88 - lead / 900, 0.88, 0.97);
+    // Easy rivals wait for somebody who is trying, however badly, but not for hands off the phone
+    if (race.speed === 'easy') c.pace = (lead > 4 ? clamp(0.87 - lead / 260, 0.67, 0.87) : clamp(0.89 - lead / 800, 0.89, 0.98)) + clamp((p.idleT - 3) / 40, 0, 0.12);
     else if (race.speed === 'medium') c.pace = 0.9 + c.skill * 0.08 + clamp(-lead / 900, -0.07, 0.05);
     else c.pace = 0.93 + c.skill * 0.035 + clamp(-lead / 1300, -0.025, 0.035);
     c.pace *= race.track.def.kind || 1;
@@ -343,6 +378,8 @@ export function step(race, input, dt = DT) {
     if (ctl.item) useItem(race, c);
     updateCar(race, c, ctl, dt);
   }
+  for (const c of race.crossed.sort((a, b) => a.finishTime - b.finishTime)) { c.place = ++race.finishers; emit(race, 'finish', c, { place: c.place }); }
+  race.crossed.length = 0;
   if (race.cars.length > 1) collide(race);
   for (const b of race.boxes) if (b.t > 0) b.t -= dt;
   for (const q of race.coins) if (q.t > 0) q.t -= dt;
@@ -361,7 +398,7 @@ export function step(race, input, dt = DT) {
     if (p.target) p.d += clamp(p.target.d - p.d, -14 * dt, 14 * dt);
     for (const c of race.cars) {
       if (c === p.owner || c.finished) continue;
-      if (c.s >= old - 1 && c.s <= p.s + 1.5 && Math.abs(c.d - p.d) < 1.8) { hit(race, c); emit(race, 'thwack', c); return false; }
+      if (c.s >= old - 1 && c.s <= p.s + 1.5 && Math.abs(c.d - p.d) < 1.8) { hit(race, c); emit(race, 'thwack', c, { by: p.owner }); return false; }
     }
     return p.t > 0;
   });

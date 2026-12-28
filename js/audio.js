@@ -52,6 +52,10 @@ export const sfx = {
   spin() { tone(900, 0.75, { type: 'triangle', vol: 0.25, to: 140, vib: 60, vibRate: 13 }); noise(0.2, { f: 500, vol: 0.3 }); },
   wall(f = 10) { noise(0.12, { f: 300, vol: Math.min(0.5, 0.15 + f * 0.02), type: 'lowpass' }); tone(90, 0.1, { type: 'sine', vol: 0.4, to: 50 }); },
   bump() { tone(170, 0.09, { type: 'triangle', vol: 0.3, to: 90 }); noise(0.05, { f: 800, vol: 0.2 }); },
+  magnet() { for (let i = 0; i < 3; i++) tone(200, 0.16, { type: 'triangle', vol: 0.3, to: 420, at: i * 0.13, vib: 30, vibRate: 22 }); },
+  shrink() { tone(1500, 0.5, { type: 'square', vol: 0.12, to: 220, vib: 80, vibRate: 24 }); tone(750, 0.5, { type: 'triangle', vol: 0.2, to: 110 }); }, tiny() { tone(500, 0.3, { type: 'sine', vol: 0.3, to: 1700 }); },
+  cup() { [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => { tone(f, i === 6 ? 0.9 : 0.2, { type: 'triangle', vol: 0.3, at: i * 0.13 }); tone(f / 2, i === 6 ? 0.9 : 0.2, { type: 'sawtooth', vol: 0.1, at: i * 0.13, filter: 1600 }); }); },
+  bounce() { tone(140, 0.45, { type: 'triangle', vol: 0.42, to: 620, vib: 50, vibRate: 15 }); }, sticker() { noise(0.06, { f: 1800, vol: 0.3 }); [659, 880, 1319].forEach((f, i) => tone(f, 0.16, { type: 'triangle', vol: 0.2, at: 0.05 + i * 0.07 })); },
   jump() { tone(280, 0.3, { type: 'sine', vol: 0.28, to: 760 }); }, land() { noise(0.1, { f: 240, vol: 0.4, type: 'lowpass' }); }, splat() { noise(0.25, { f: 500, to: 150, vol: 0.45, q: 2 }); },
   trick() { [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.09, { type: 'triangle', vol: 0.18, at: i * 0.05 })); },
   lap() { [659, 784, 988].forEach((f, i) => tone(f, 0.15, { vol: 0.1, at: i * 0.09 })); }, final() { [659, 784, 988, 1319, 988, 1319].forEach((f, i) => tone(f, 0.13, { vol: 0.11, at: i * 0.09 })); },
@@ -69,6 +73,12 @@ export const horns = {
   moo() { tone(150, 1.1, { type: 'sawtooth', vol: 0.32, to: 108, vib: 5, vibRate: 6, filter: 700, attack: 0.15 }); tone(225, 1.1, { type: 'sawtooth', vol: 0.1, to: 160, filter: 900, attack: 0.15 }); },
   fart() { const l = 0.5 + Math.random() * 0.35; tone(95 + Math.random() * 30, l, { type: 'sawtooth', vol: 0.45, to: 52, vib: 26, vibRate: 31, filter: 520, attack: 0.02 }); noise(l, { f: 190, to: 90, vol: 0.4, q: 1.5 }); tone(130, 0.12, { type: 'square', vol: 0.16, to: 200, at: l, filter: 700 }); },
   fanfare() { [[523, 0, 0.1], [523, 0.11, 0.1], [523, 0.22, 0.1], [784, 0.33, 0.5]].forEach(([f, a, l]) => { tone(f, l, { type: 'sawtooth', vol: 0.14, at: a, filter: 3000 }); tone(f * 1.25, l, { type: 'sawtooth', vol: 0.1, at: a, filter: 3000 }); }); },
+  meow() { tone(520, 0.55, { type: 'sawtooth', vol: 0.2, to: 780, vib: 14, vibRate: 9, filter: 2400, attack: 0.08 }); tone(780, 0.4, { type: 'sawtooth', vol: 0.18, to: 430, at: 0.42, filter: 1800, attack: 0.02 }); },
+  train() { for (const [a, l] of [[0, 0.32], [0.42, 0.8]]) for (const f of [311, 370, 466]) tone(f, l, { type: 'sawtooth', vol: 0.13, at: a, filter: 1700, attack: 0.05 }); noise(1.1, { f: 2600, vol: 0.08 }); },
+  alien() { for (let i = 0; i < 5; i++) tone(500 + (i % 2) * 500, 0.16, { type: 'sine', vol: 0.32, to: 1100 - (i % 3) * 300, at: i * 0.13, vib: 120, vibRate: 28 }); },
+  sheep() { tone(330, 0.85, { type: 'sawtooth', vol: 0.24, to: 290, vib: 34, vibRate: 11, filter: 1500, attack: 0.04 }); tone(495, 0.8, { type: 'sawtooth', vol: 0.08, to: 440, vib: 40, vibRate: 11, filter: 1900 }); },
+  ding() { tone(988, 0.6, { type: 'sine', vol: 0.34 }); tone(1976, 0.3, { type: 'sine', vol: 0.1 }); tone(784, 0.9, { type: 'sine', vol: 0.34, at: 0.34 }); tone(1568, 0.4, { type: 'sine', vol: 0.1, at: 0.34 }); },
+  ghost() { tone(300, 1.4, { type: 'sine', vol: 0.36, to: 620, vib: 26, vibRate: 5, attack: 0.3 }); tone(604, 1.3, { type: 'triangle', vol: 0.1, to: 310, vib: 30, vibRate: 6, attack: 0.3 }); },
   roar() { tone(170, 1.1, { type: 'sawtooth', vol: 0.4, to: 62, vib: 24, vibRate: 23, filter: 900, attack: 0.08 }); noise(1.1, { f: 900, to: 220, vol: 0.45, q: 0.7 }); },
 };
 
@@ -95,6 +105,12 @@ const SONGS = {
   sandbox: { bpm: 152, key: 52, scale: PEN, chords: [0, 2, 3, 4], lead: '0..2..4.|5..4..2.|3..5..6.|4..2..1.', drums: 'k.hhs.hk', wave: 'square' },
   tree: { bpm: 156, key: 55, scale: MAJ, chords: [0, 5, 3, 4], lead: '7.7.7...|5.6.7.9.|8.7.5.3.|4.4.6.4.', drums: 'j.h.s.h.', wave: 'triangle' },
   night: { bpm: 160, key: 45, scale: MIN, chords: [0, 5, 2, 6], lead: '0.4.7.4.|5.9.7.5.|2.6.9.6.|8.6.4.1.', drums: 'k.hks.hh', wave: 'sawtooth' },
+  bath: { bpm: 144, key: 53, scale: MAJ, chords: [0, 5, 1, 4], lead: '4.5.4.2.|5.7.5.3.|3.4.3.1.|4.3.2.1.', drums: 'k.h.s.hk', wave: 'triangle' },
+  snow: { bpm: 148, key: 57, scale: MAJ, chords: [0, 4, 5, 3], lead: '2.4.7.9.|8.6.4...|9.7.5.4.|5.4.3...', drums: 'j.j.j.jj', wave: 'triangle' },
+  desk: { bpm: 154, key: 55, scale: PEN, chords: [0, 1, 3, 2], lead: '0.0.2.4.|3.3.1...|5.5.4.2.|3.1.2...', drums: 'k.hks.hk', wave: 'square' },
+  attic: { bpm: 136, key: 47, scale: MIN, chords: [0, 0, 5, 4], lead: '0.2.4.2.|7...6...|5.4.2.0.|1...4...', drums: 'k..hs..h', wave: 'square' },
+  work: { bpm: 158, key: 48, scale: DOR, chords: [0, 0, 3, 4], lead: '0.0.3.4.|0.0.5.4.|3.3.6.5.|4.3.2.1.', drums: 'k.k.s.hs', wave: 'sawtooth' },
+  space: { bpm: 164, key: 50, scale: DOR, chords: [0, 6, 3, 4], lead: '0...7...|6...4...|3.5.7.9.|8...6...', drums: 'k.h.k.hh', wave: 'square' },
 };
 let step16 = 0, nextT = 0, rate = 1;
 export function music(name, faster = 1) {

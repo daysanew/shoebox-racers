@@ -1,6 +1,7 @@
 // Time-trial ghosts, packed small enough to fit inside a link you can text.
 // The whole ghost sits after the # in the address, so it never reaches a server.
 import { PARTS, SLOTS, cleanCar } from './parts.js';
+import { trackDef } from './tracks.js';
 
 export const GHOST_DT = 0.25;
 const VERSION = 1, toByte = (x, lo, hi) => Math.max(lo, Math.min(hi, Math.round(x)));
@@ -33,14 +34,14 @@ export function encodeGhost({ trackIndex, time, name, config, frames }) {
 const printable = s => [...s].filter(ch => { const c = ch.codePointAt(0); return c > 31 && !(c >= 127 && c < 160) && !(c >= 0x200b && c <= 0x200f) && !(c >= 0x202a && c <= 0x202e) && !(c >= 0x2066 && c <= 0x2069); }).join('');
 
 // Links come from outside, so anything odd returns null instead of throwing.
-export function decodeGhost(text, trackCount = 6) {
+export function decodeGhost(text) {
   try {
     if (typeof text !== 'string' || text.length > 8000 || !/^[\w-]+$/.test(text)) return null;
     const bin = atob(text.replace(/-/g, '+').replace(/_/g, '/')), b = Uint8Array.from(bin, c => c.charCodeAt(0));
     let o = 0;
     if (b[o++] !== VERSION) return null;
     const trackIndex = b[o++], time = ((b[o++] << 16) | (b[o++] << 8) | b[o++]) / 1000;
-    if (trackIndex >= trackCount || !(time >= 5 && time <= 600)) return null;
+    if (!trackDef(trackIndex) || !(time >= 5 && time <= 600)) return null;
     const cfg = {};
     for (const s of SLOTS) cfg[s] = PARTS[s][b[o++]]?.id;
     cfg.num = b[o++]; if (cfg.num > 99) cfg.num = -1;

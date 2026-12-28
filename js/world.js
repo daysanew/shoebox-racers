@@ -42,7 +42,7 @@ const chevrons = (bg, fg, n = 3) => texture(canvas(128, 128, g => {
 }));
 
 export function buildWorld(track, env) {
-  const T = THEMES[track.id], scene = new THREE.Scene(), group = scene, junk = [];
+  const T = THEMES[track.def.theme || track.id], scene = new THREE.Scene(), group = scene, junk = [];
   const keep = x => (junk.push(x), x);
   scene.environment = env; scene.environmentIntensity = T.env;
   scene.fog = new THREE.Fog(T.fog[0], T.fog[1], T.fog[2]); scene.background = new THREE.Color(T.fog[0]);
@@ -58,7 +58,7 @@ export function buildWorld(track, env) {
   const wallTex = keep(texture(canvas(2048, 512, T.wall))); wallTex.wrapS = THREE.RepeatWrapping; wallTex.repeat.x = -1;
   const wall = new THREE.Mesh(new THREE.CylinderGeometry(370, 370, 250, 48, 1, true), new THREE.MeshBasicMaterial({ map: wallTex, side: THREE.BackSide, fog: false }));
   wall.position.y = 122; group.add(wall);
-  const cap = new THREE.Mesh(new THREE.CircleGeometry(372, 40), new THREE.MeshBasicMaterial({ color: T.sky ? (track.id === 'sandbox' ? '#2fa6ee' : '#4fb4f2') : new THREE.Color(T.fog[0]).multiplyScalar(0.92), fog: false }));
+  const cap = new THREE.Mesh(new THREE.CircleGeometry(372, 40), new THREE.MeshBasicMaterial({ color: T.cap ? T.cap : new THREE.Color(T.fog[0]).multiplyScalar(0.92), fog: false }));
   cap.rotation.x = Math.PI / 2; cap.position.y = 246; group.add(cap);
 
   // the plastic road
@@ -145,8 +145,21 @@ export function buildWorld(track, env) {
     const sideMat = keep(woodMat.clone()); sideMat.side = THREE.DoubleSide; const b = new THREE.Mesh(q.geo(), sideMat); b.castShadow = true; group.add(b);
   }
   const blob = keep(texture(canvas(256, 256, g => { const r = rng(5); g.fillStyle = T.sticky; g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI * 2, q = 92 + Math.sin(a * 3) * 14 + Math.sin(a * 7 + 1) * 9; g.lineTo(128 + Math.cos(a) * q, 128 + Math.sin(a) * q); } g.fill(); for (let i = 0; i < 7; i++) { const a = r() * 7; g.beginPath(); g.arc(128 + Math.cos(a) * 112, 128 + Math.sin(a) * 112, 5 + r() * 8, 0, 7); g.fill(); } g.fillStyle = 'rgba(255,255,255,.45)'; g.beginPath(); g.ellipse(94, 88, 30, 13, -0.6, 0, 7); g.fill(); })));
-  const stickyMat = keep(new THREE.MeshStandardMaterial({ map: blob, transparent: true, roughness: 0.12, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); if (track.id === 'night') { stickyMat.emissive.set('#fff'); stickyMat.emissiveMap = blob; stickyMat.emissiveIntensity = 0.7; }
+  const stickyMat = keep(new THREE.MeshStandardMaterial({ map: blob, transparent: true, roughness: 0.12, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 })); if (T.glowSticky) { stickyMat.emissive.set('#fff'); stickyMat.emissiveMap = blob; stickyMat.emissiveIntensity = 0.7; }
   for (const p of track.sticky) group.add(new THREE.Mesh(patch(p.s - 1, p.len + 2, p.d, p.w + 1.6, 0, 1, 0.06).geo(), stickyMat));
+
+  // ice stretches across the whole road and bends with it; springs are little trampolines
+  if (track.ice.length) {
+    const iceTex = keep(texture(canvas(256, 256, g => {
+      g.fillStyle = T.ice || '#c9f3ff'; g.globalAlpha = 0.8; g.beginPath(); g.roundRect(6, 4, 244, 248, 26); g.fill(); g.globalAlpha = 1; g.strokeStyle = '#ffffff'; g.lineCap = 'round';
+      for (const [x, y, l, w] of [[40, 90, 60, 7], [70, 110, 36, 5], [150, 190, 70, 7], [180, 206, 40, 5], [170, 60, 50, 6], [60, 200, 34, 5]]) { g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(x + l * 0.8, y - l * 0.6); g.stroke(); }
+    }))), iceMat = keep(new THREE.MeshStandardMaterial({ map: iceTex, transparent: true, roughness: 0.04, metalness: 0.15, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+    for (const p of track.ice) { const m = new THREE.Mesh(patch(p.s, p.len, 0, W[Math.floor(p.s / track.step) % n] * 2, 0, 2, 0.04).geo(), iceMat); m.receiveShadow = true; group.add(m); }
+  }
+  const springs = track.bounces.map(b => {
+    const k = new Kit(); k.add(new THREE.TorusGeometry(2.2, 0.34, 8, 28), '#e3262e', [0, 0.5, 0], [Math.PI / 2, 0, 0]); k.add(cyl(2.1, 2.1, 0.12, 28), '#1767d8', [0, 0.5, 0]); k.add(cyl(1.4, 1.4, 0.14, 24), '#ffd02e', [0, 0.52, 0]); k.add(cyl(0.7, 0.7, 0.16, 20), '#e3262e', [0, 0.54, 0]); for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; k.add(cyl(0.16, 0.16, 0.5, 6), '#d9dfe6', [Math.cos(a) * 2.1, 0.25, Math.sin(a) * 2.1]); }
+    const m = new THREE.Mesh(bake(k).solid, keep(vcMat())); m.matrixAutoUpdate = false; m.castShadow = true; group.add(m); return { m, b };
+  });
 
   // scatter the clutter, keeping well clear of the road
   const r = rng(track.def.seed * 77 + 5), taken = [];
@@ -186,7 +199,8 @@ export function buildWorld(track, env) {
       race.coins.forEach((c, i) => coins.setMatrixAt(i, c.t > 0 ? Z : roadMatrix(track, c.s, c.d, (c.h || 0.95) + Math.sin(t * 4 + i * 0.5) * 0.08, t * 3 + i * 0.4, Mx, 1))); coins.instanceMatrix.needsUpdate = true;
       for (let i = 0; i < 48; i++) { const m = race.marbles[i]; marbles.setMatrixAt(i, m ? roadMatrix(track, m.s, m.d, 0.62, 0, Mx, 1) : Z); } marbles.instanceMatrix.needsUpdate = true;
       socks.forEach((m, i) => { const k = race.socks[i]; m.visible = !!k; if (k) { roadMatrix(track, k.s, k.d, rampHeight(track, k.s, k.d), 0, m.matrix); m.matrix.multiply(roll.makeTranslation(0, 0.85, 0)).multiply(Ry.makeRotationX(-t * 22)).multiply(roll.makeTranslation(0, -0.85, 0)); } });
-      track.movers.forEach((m, i) => { const d = moverD(race, m), v = Math.cos(Math.max(0, race.clock) * m.rate * 2 + m.phase); roadMatrix(track, m.s, d, 0, v > 0 ? 0 : Math.PI, movers[i].matrix); if (T.mover === 'orange' || T.mover === 'snowball') { movers[i].matrix.multiply(roll.makeTranslation(0, 1.5, 0)).multiply(Ry.makeRotationZ((v > 0 ? -1 : 1) * d / 1.5)).multiply(roll.makeTranslation(0, -1.5, 0)); } else movers[i].matrix.multiply(roll.makeTranslation(0, Math.abs(Math.sin(t * 9)) * 0.18 + (T.mover === 'ufo' ? 0.3 : 0), 0)); });
+      track.movers.forEach((m, i) => { const d = moverD(race, m), v = Math.cos(Math.max(0, race.clock) * m.rate * 2 + m.phase); roadMatrix(track, m.s, d, 0, v > 0 ? 0 : Math.PI, movers[i].matrix); if (T.rolls) { movers[i].matrix.multiply(roll.makeTranslation(0, T.rolls, 0)).multiply(Ry.makeRotationZ((v > 0 ? -1 : 1) * d / T.rolls)).multiply(roll.makeTranslation(0, -T.rolls, 0)); } else movers[i].matrix.multiply(roll.makeTranslation(0, Math.abs(Math.sin(t * 9)) * 0.18 + (['ufo', 'ghost', 'plane'].includes(T.mover) ? 0.3 : 0), 0)); });
+      for (const { m, b } of springs) roadMatrix(track, b.s, b.d, 0, 0, m.matrix, 1 + Math.sin(t * 6 + b.d) * 0.03);
       // slide the shadow box along with the player, in whole steps so edges do not shimmer
       const q = 1.5, x = Math.round(focus.x / q) * q, y = Math.round(focus.y / q) * q, z = Math.round(focus.z / q) * q;
       sun.target.position.set(x, y, z); sun.position.set(x + sunDir.x * 95, y + sunDir.y * 95, z + sunDir.z * 95);
